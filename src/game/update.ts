@@ -11,22 +11,65 @@ import { decayAndCompact } from '../core/pool';
 import { updateOrbitingSpikes, updateWeapons } from '../combat/weapons';
 import { hitCircle, spawnGroundZone } from '../combat/effects';
 import { dealDamage } from '../combat/damage';
+import { triggerDashEffect } from '../combat/skills';
+import {
+  applySlow,
+  bloodKillHealRule,
+  rockDmgReduction,
+  rockThornsDmg,
+  spawnFloatingLabel,
+  tickEnemyStatuses,
+  triggerPoisonDeathBurst,
+  windDashCdrMult,
+} from '../combat/synergy';
 import { getPassiveLevel } from '../progression/genes';
 import { gainExp } from '../progression/leveling';
+import { sfx } from '../audio/sfx';
 import { spawnEnemies, spawnEnemyShot, spawnSplitChildren } from './spawn';
 import type { Enemy, World } from './types';
 
-export function updateWorld(world: World, dt: number, move: { x: number; y: number }): void {
+export function updateWorld(world: World, dt: number, move: { x: number; y: number }, dashPressed = false): void {
   world.time += dt;
   const player = world.player;
+
+  if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
+  if (player.nirvanaCd > 0) player.nirvanaCd = Math.max(0, player.nirvanaCd - dt);
+  if (player.phantomEchoCd > 0) player.phantomEchoCd = Math.max(0, player.phantomEchoCd - dt);
 
   // 魔神心脏回血
   const heartLv = getPassiveLevel(player, 'heart');
   if (heartLv > 0) player.hp = Math.min(player.maxHp, player.hp + heartLv * 2.5 * dt);
 
-  // 移动
+  // 本步查询用的空间哈希（位置为上一帧结束状态，在冲刺爆发与武器查询前构建）
+  world.grid.build(world.enemies);
+
   const moveLen = Math.hypot(move.x, move.y);
-  if (moveLen > 0) {
+
+  // 血脉冲刺触发
+  if (dashPressed && player.dashCooldown <= 0) {
+    if (moveLen > 0) {
+      player.dashDirX = move.x / moveLen;
+      player.dashDirY = move.y / moveLen;
+    } else {
+      player.dashDirX = Math.cos(player.angle);
+      player.dashDirY = Math.sin(player.angle);
+    }
+    player.angle = Math.atan2(player.dashDirY, player.dashDirX);
+    player.dashTimer = BALANCE.dashDuration;
+    player.dashMaxCooldown = Math.max(1.5, BALANCE.dashCooldown * windDashCdrMult(player));
+    player.dashCooldown = player.dashMaxCooldown;
+    player.hurtTimer = Math.max(player.hurtTimer, BALANCE.dashInvulnTime);
+    triggerDashEffect(world);
+    sfx.playDash();
+  }
+
+  // 移动（冲刺期间高速无阻位移）
+  if (player.dashTimer > 0) {
+    player.x += player.dashDirX * player.speed * BALANCE.dashSpeedMult * 60 * dt;
+    player.y += player.dashDirY * player.speed * BALANCE.dashSpeedMult * 60 * dt;
+    player.walkPhase += dt * 7;
+  } else if (moveLen > 0) {
     const mx = move.x / moveLen;
     const my = move.y / moveLen;
     player.x += mx * player.speed * 60 * dt;
@@ -40,8 +83,22 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
   if (player.hurtTimer > 0) player.hurtTimer -= dt;
   if (world.shake > 0) world.shake = Math.max(0, world.shake - dt * 35);
 
-  // 本步查询用的空间哈希（位置为上一帧结束状态，与原 demo 语义一致）
-  world.grid.build(world.enemies);
+  // 幻梦毒瘴光环（被动 miasma）：减速进入光环的敌人
+  const miasmaLv = getPassiveLevel(player, 'miasma');
+  if (miasmaLv > 0) {
+    const auraR = 135 + miasmaLv * 18;
+    const slowFactor = Math.max(0.45, 0.85 - miasmaLv * 0.07);
+    const idx = world.grid.queryCircle(player.x, player.y, auraR);
+    for (let k = 0; k < idx.length; k++) {
+      const e = world.enemies[idx[k]];
+      if (!e || e.hp <= 0) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      if (dx * dx + dy * dy <= auraR * auraR) {
+        applySlow(e, 0.4, slowFactor);
+      }
+    }
+  }
 
   updateWeapons(world, dt);
   updateOrbitingSpikes(world);
@@ -52,24 +109,45 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
     m.progress += m.speed * dt;
     if (m.progress >= 1) {
       world.shake = Math.max(world.shake, m.isEvolved ? 7 : 3);
-      spawnGroundZone(world, m.targetX, m.targetY, m.radius, m.color, m.dmg * 0.35, 1.6, 'magma_crater', Math.random() * Math.PI, 0.3);
-      hitCircle(world, m.targetX, m.targetY, m.radius, m.dmg, m.color, 8);
+      spawnGroundZone(world, m.targetX, m.targetY, m.radius, m.color, m.dmg * 0.35, 1.6, 'magma_crater', Math.random() * Math.PI, 0.3, 'fire');
+      hitCircle(world, m.targetX, m.targetY, m.radius, m.dmg, m.color, 8, { element: m.element ?? 'fire' });
       world.meteors.splice(i, 1);
       world.pools.meteor.release(m);
     }
   }
 
-  // ---- 螺旋龙卷飓风 ----
+  // ---- 螺旋龙卷飓风（含疾风染色反应：经过火坑/毒潭变身炎风/毒风） ----
   for (let i = world.tornadoes.length - 1; i >= 0; i--) {
     const tor = world.tornadoes[i];
     tor.x += tor.vx * 60 * dt;
     tor.y += tor.vy * 60 * dt;
     tor.life -= dt;
     tor.phase += dt * 10;
+
+    if (!tor.infused) {
+      for (let zIdx = 0; zIdx < world.zones.length; zIdx++) {
+        const z = world.zones[zIdx];
+        if (z.type !== 'magma_crater' && z.type !== 'poison_web') continue;
+        const dx = tor.x - z.x;
+        const dy = tor.y - z.y;
+        const reach = tor.r + z.r;
+        if (dx * dx + dy * dy <= reach * reach) {
+          tor.infused = z.type === 'magma_crater' ? 'fire' : 'poison';
+          tor.element = tor.infused;
+          tor.color = tor.infused === 'fire' ? '#fb923c' : '#a3e635';
+          tor.dmg = Math.round(tor.dmg * 1.45);
+          tor.r = Math.round(tor.r * 1.2);
+          spawnFloatingLabel(world, tor.x, tor.y - tor.r * 0.5, tor.infused === 'fire' ? '🌪炎风!' : '🌪毒风!', tor.color, 15);
+          sfx.playReaction();
+          break;
+        }
+      }
+    }
+
     tor.tickTimer -= dt;
     if (tor.tickTimer <= 0) {
       tor.tickTimer = 0.3;
-      hitCircle(world, tor.x, tor.y, tor.r + 15, tor.dmg, tor.color, -6);
+      hitCircle(world, tor.x, tor.y, tor.r + 15, tor.dmg, tor.color, -6, { element: tor.element ?? 'wind' });
     }
     if (tor.life <= 0) {
       world.tornadoes.splice(i, 1);
@@ -77,14 +155,42 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
     }
   }
 
-  // ---- 地面法阵 ----
+  // ---- 地面法阵（含黑洞持续牵引与各法阵元素传递） ----
   for (let i = world.zones.length - 1; i >= 0; i--) {
     const z = world.zones[i];
     z.life -= dt;
+
+    if (z.type === 'blackhole') {
+      const idx = world.grid.queryCircle(z.x, z.y, z.r + 60);
+      for (let k = 0; k < idx.length; k++) {
+        const e = world.enemies[idx[k]];
+        if (!e || e.hp <= 0 || e.kbImmune || e.isBoss) continue;
+        const dx = z.x - e.x;
+        const dy = z.y - e.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 8 && d < z.r + 50) {
+          const pull = 120 * dt;
+          e.x += (dx / d) * pull;
+          e.y += (dy / d) * pull;
+        }
+      }
+    }
+
     z.tickTimer -= dt;
     if (z.tickTimer <= 0 && z.dmg > 0) {
       z.tickTimer = 0.45;
-      hitCircle(world, z.x, z.y, z.r + 12, z.dmg, z.color, z.type === 'blackhole' ? -12 : 1);
+      const elem =
+        z.element ??
+        (z.type === 'poison_web'
+          ? 'poison'
+          : z.type === 'ice_sigil'
+            ? 'ice'
+            : z.type === 'magma_crater'
+              ? 'fire'
+              : z.type === 'blackhole'
+                ? 'dark'
+                : undefined);
+      hitCircle(world, z.x, z.y, z.r + 12, z.dmg, z.color, z.type === 'blackhole' ? -12 : 1, { element: elem });
     }
     if (z.life <= 0) {
       world.zones.splice(i, 1);
@@ -121,7 +227,7 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
       const dy = e.y - p.y;
       const hitR = e.radius + p.r;
       if (dx * dx + dy * dy < hitR * hitR) {
-        dealDamage(world, e, p.dmg, p.color, 4);
+        dealDamage(world, e, p.dmg, p.color, 4, p.element ? { element: p.element } : undefined);
         p.pierce--;
         if (p.pierce <= 0) {
           p.life = 0;
@@ -141,11 +247,15 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
   // 存活时限通关
   checkVictory(world);
 
-  // ---- 敌人：死亡结算 / 行为驱动移动 / 接触伤害 ----
+  // ---- 敌人：状态推进 / 死亡结算 / 行为驱动移动 / 接触伤害 ----
   for (let i = world.enemies.length - 1; i >= 0; i--) {
     const e = world.enemies[i];
     if (e.hurtTimer > 0) e.hurtTimer -= dt;
     if (e.regen > 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.regen * dt);
+
+    tickEnemyStatuses(world, e, dt, (target, dmg, color) => {
+      dealDamage(world, target, dmg, color, 0, { isDot: true });
+    });
 
     if (e.hp <= 0) {
       const playerDied = handleEnemyDeath(world, e);
@@ -162,7 +272,7 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
     e.angle = ang;
     e.walkPhase += dt * 3;
 
-    const speed = e.speed * world.enemySpeedMult;
+    const speed = e.speed * world.enemySpeedMult * (e.slowTimer > 0 ? e.slowFactor : 1);
     let mvx = Math.cos(ang);
     let mvy = Math.sin(ang);
     let moved = false;
@@ -239,13 +349,16 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
       e.y += (mvy / len) * speed * 60 * dt;
     }
 
-    // ---- 接触伤害 ----
-    const cdx = player.x - e.x;
-    const cdy = player.y - e.y;
-    const hitR = player.radius + e.radius - 4;
-    if (cdx * cdx + cdy * cdy < hitR * hitR) {
-      const base = (e.isBoss ? BALANCE.bossContactDmg : 10 + Math.floor(world.time / 25)) * e.contactMult;
-      if (damagePlayer(world, base * difficultyDmgMult(world))) return;
+    // ---- 接触伤害（幻梦毒瘴削弱周围敌攻） ----
+    if (player.dashTimer <= 0) {
+      const cdx = player.x - e.x;
+      const cdy = player.y - e.y;
+      const hitR = player.radius + e.radius - 4;
+      if (cdx * cdx + cdy * cdy < hitR * hitR) {
+        let base = (e.isBoss ? BALANCE.bossContactDmg : 10 + Math.floor(world.time / 25)) * e.contactMult;
+        if (miasmaLv > 0) base *= Math.max(0.55, 0.9 - miasmaLv * 0.06);
+        if (damagePlayer(world, base * difficultyDmgMult(world))) return;
+      }
     }
   }
 
@@ -261,7 +374,7 @@ export function updateWorld(world: World, dt: number, move: { x: number; y: numb
     if (dx * dx + dy * dy < hitR * hitR) {
       world.enemyShots.splice(i, 1);
       world.pools.enemyShot.release(s);
-      if (damagePlayer(world, s.dmg * difficultyDmgMult(world))) return;
+      if (player.dashTimer <= 0 && damagePlayer(world, s.dmg * difficultyDmgMult(world))) return;
       continue;
     }
     if (s.life <= 0) {
@@ -344,14 +457,38 @@ function difficultyDmgMult(world: World): number {
 }
 
 /** 统一的玩家受伤入口（接触伤害 / 敌方弹幕 / 爆裂词缀）。
- *  返回 true 表示玩家死亡（调用方应立即中止本步剩余逻辑）。 */
+ *  含岩系羁绊减伤/反震，以及朱雀/元凤涅槃免死。返回 true 表示玩家死亡（调用方应立即中止本步剩余逻辑）。 */
 export function damagePlayer(world: World, rawDmg: number): boolean {
   const player = world.player;
-  if (player.hurtTimer > 0) return false;
-  const taken = Math.max(2, Math.round(rawDmg) - player.armor);
+  if (player.hurtTimer > 0 || player.dashTimer > 0) return false;
+  const reduced = rawDmg * (1 - rockDmgReduction(player));
+  const taken = Math.max(2, Math.round(reduced) - player.armor);
   player.hp -= taken;
   player.hurtTimer = 0.35;
   world.shake = 7;
+
+  // 岩系羁绊：受击玄甲反震周围敌人（位于敌人循环内，用 scanAll 避开过期网格下标）
+  const thorns = rockThornsDmg(player);
+  if (thorns > 0) {
+    hitCircle(world, player.x, player.y, 120, thorns, '#d6d3d1', 14, { addEnemyRadius: true, element: 'rock', scanAll: true });
+  }
+
+  // 朱雀神鸟 / 元凤不死：涅槃免死爆发
+  if (
+    player.hp <= 0 &&
+    (player.form.id === 'zhuque_phoenix' || player.form.id === 'yuanfeng_immortal') &&
+    player.nirvanaCd <= 0
+  ) {
+    player.nirvanaCd = player.form.id === 'yuanfeng_immortal' ? 45 : 60;
+    player.hp = Math.max(1, Math.round(player.maxHp * 0.35));
+    player.hurtTimer = 1.2;
+    world.shake = 14;
+    spawnGroundZone(world, player.x, player.y, 175, '#fde047', 40, 2.0, 'magma_crater', 0, 0.25, 'fire');
+    hitCircle(world, player.x, player.y, 185, 80 + player.stage * 30, '#fb923c', 20, { addEnemyRadius: true, element: 'fire', scanAll: true });
+    spawnFloatingLabel(world, player.x, player.y - player.radius - 16, '🔥涅槃重生!', '#fde047', 16);
+    return false;
+  }
+
   if (player.hp <= 0) {
     world.events.onGameOver?.();
     return true;
@@ -366,6 +503,21 @@ function handleEnemyDeath(world: World, e: Enemy): boolean {
   const player = world.player;
   world.kills++;
   if (player.form.id === 'taotie_fiend') player.taotieStacks++;
+
+  // 血系羁绊：每击杀 N 只回血
+  const bloodRule = bloodKillHealRule(player);
+  if (bloodRule) {
+    player.bloodKillCounter++;
+    if (player.bloodKillCounter >= bloodRule.killsNeeded) {
+      player.bloodKillCounter = 0;
+      player.hp = Math.min(player.maxHp, player.hp + Math.max(2, Math.round(player.maxHp * bloodRule.healPct)));
+    }
+  }
+
+  // 毒系羁绊 / 万瘟疫源界：带毒死亡传染毒爆
+  triggerPoisonDeathBurst(world, e, (target, dmg, color) => {
+    dealDamage(world, target, dmg, color, 2, { element: 'poison', isReaction: true });
+  });
 
   // 分裂（行为或词缀）
   if (e.behavior === 'splitter' || e.affix === 'splitting') {

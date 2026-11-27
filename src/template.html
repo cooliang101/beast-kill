@@ -88,6 +88,18 @@
       <div id="passiveSlots" class="flex items-center gap-1.5"></div>
     </div>
   </div>
+
+  <!-- 右下角：血脉冲刺主动技能按钮 -->
+  <button id="btnDash" type="button" class="fixed bottom-3 right-3 z-20 pointer-events-auto myth-panel px-3 py-2 rounded-none border border-amber-400/60 hover:border-amber-300 text-left min-w-[136px] cursor-pointer transition" title="按 空格 / Shift / 右键 释放血脉冲刺（无敌突进 + 真身元素爆发）">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <span class="text-xs font-bold text-amber-200 badge-nowrap">⚡ 血脉冲刺</span>
+      <span id="dashCdText" class="text-[11px] font-mono font-bold text-emerald-300 badge-nowrap">就绪</span>
+    </div>
+    <div class="w-full h-1.5 bg-slate-950 rounded-none overflow-hidden border border-amber-500/30 mb-1">
+      <div id="dashCdBar" class="h-full bg-amber-400 transition-all duration-75 w-full"></div>
+    </div>
+    <div class="text-[10px] text-slate-400 badge-nowrap">空格 / 右键 · 突进无敌</div>
+  </button>
 </div>
 
 <!-- 操作提示浮层 -->
@@ -154,7 +166,7 @@
       </button>
     </div>
     <div class="mt-3.5 text-[11px] text-slate-400 tracking-wide">
-      操作：WASD / 方向键 / 拖拽移动 · 自动攻击释放器官神通 · ESC 暂停
+      操作：WASD / 方向键 / 拖拽移动 · 空格 / 右键 血脉冲刺 · 自动攻击释放神通 · ESC 暂停
     </div>
   </div>
 </div>

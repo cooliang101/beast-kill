@@ -96,6 +96,16 @@ function initEnemy(world: World, e: Enemy, typeIndex: number, x: number, y: numb
   e.contactMult = 1;
   e.kbImmune = e.behavior === 'armored';
   e.regen = 0;
+  e.slowTimer = 0;
+  e.slowFactor = 1;
+  e.burnTimer = 0;
+  e.burnDmg = 0;
+  e.poisonStacks = 0;
+  e.poisonTimer = 0;
+  e.shockTimer = 0;
+  e.bleedTimer = 0;
+  e.dotTickTimer = 0.5;
+  e.reactionCd = 0;
   if (e.elite) applyAffix(world, e, e.affix);
   world.enemies.push(e);
 }

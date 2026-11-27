@@ -89,6 +89,14 @@ export const BALANCE = {
   explodeDmg: 24,
   leechRegenPct: 0.02, // 吸血词缀：每秒回最大生命的 2%
 
+  // ---- 基因羁绊 / 状态 / 血脉冲刺 ----
+  bondThresholds: [4, 8, 12] as const,
+  maxPoisonStacks: 8,
+  dashCooldown: 5.5,
+  dashDuration: 0.22,
+  dashSpeedMult: 3.4,
+  dashInvulnTime: 0.3,
+
   // ---- 波次导演与随机事件（P1） ----
   segmentCalm: [24, 40] as const, // [最短, 最长] 秒
   segmentHorde: [12, 20] as const,

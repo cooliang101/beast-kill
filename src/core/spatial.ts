@@ -20,6 +20,8 @@ export class SpatialGrid<T extends { x: number; y: number }> {
     this.mask = bucketCount - 1;
     this.head = new Int32Array(bucketCount);
     this.next = new Int32Array(1024);
+    this.head.fill(-1);
+    this.next.fill(-1);
   }
 
   private bucket(cx: number, cy: number): number {
@@ -40,10 +42,9 @@ export class SpatialGrid<T extends { x: number; y: number }> {
     }
   }
 
-  /** 返回候选实体索引（内部缓冲，立即消费） */
-  queryCircle(x: number, y: number, r: number): number[] {
-    const out = this.out;
-    out.length = 0;
+  /** 返回候选实体索引（默认使用内部缓冲；嵌套查询时请传入独立缓冲 buf） */
+  queryCircle(x: number, y: number, r: number, buf: number[] = this.out): number[] {
+    buf.length = 0;
     const minX = Math.floor((x - r) / this.cell);
     const maxX = Math.floor((x + r) / this.cell);
     const minY = Math.floor((y - r) / this.cell);
@@ -51,11 +52,11 @@ export class SpatialGrid<T extends { x: number; y: number }> {
     for (let cx = minX; cx <= maxX; cx++) {
       for (let cy = minY; cy <= maxY; cy++) {
         for (let i = this.head[this.bucket(cx, cy)]; i !== -1; i = this.next[i]) {
-          out.push(i);
+          buf.push(i);
         }
       }
     }
-    return out;
+    return buf;
   }
 
   /** 圆形范围内最近实体（含距离精筛） */

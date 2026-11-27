@@ -53,6 +53,17 @@ export interface Enemy {
   kbImmune: boolean;
   /** 每秒回血（吸血词缀） */
   regen: number;
+  // ---- 状态与元素联动 ----
+  slowTimer: number;
+  slowFactor: number;
+  burnTimer: number;
+  burnDmg: number;
+  poisonStacks: number;
+  poisonTimer: number;
+  shockTimer: number;
+  bleedTimer: number;
+  dotTickTimer: number;
+  reactionCd: number;
 }
 
 /** 敌方弹幕（远程怪与事件用） */
@@ -123,6 +134,16 @@ export interface PlayerState {
   geneCounts: Record<GeneId, number>;
   /** 局外成长加成（开局时由存档注入，recalculateStatsAndGenes 叠加） */
   meta: { hpPct: number; speedPct: number; dmgPct: number; critAdd: number; armorAdd: number };
+  // ---- 血脉冲刺与真身/羁绊状态 ----
+  dashTimer: number;
+  dashCooldown: number;
+  dashMaxCooldown: number;
+  dashDirX: number;
+  dashDirY: number;
+  formCycle: number;
+  nirvanaCd: number;
+  bloodKillCounter: number;
+  phantomEchoCd: number;
 }
 
 // ---------------------------------------------------------------- 武器特效
@@ -145,6 +166,7 @@ export interface Projectile {
   rot: number;
   life: number;
   trail: Vec2[];
+  element?: GeneId;
 }
 
 export interface SlashEffect {
@@ -206,6 +228,7 @@ export interface Meteor {
   isEvolved: boolean;
   progress: number;
   speed: number;
+  element?: GeneId;
 }
 
 export type ZoneType =
@@ -227,6 +250,7 @@ export interface GroundZone {
   tickTimer: number;
   type: ZoneType;
   rot: number;
+  element?: GeneId;
 }
 
 export interface Tornado {
@@ -240,6 +264,8 @@ export interface Tornado {
   life: number;
   tickTimer: number;
   phase: number;
+  element?: GeneId;
+  infused?: 'fire' | 'poison' | null;
 }
 
 export interface OrbitSpike {
@@ -248,6 +274,7 @@ export interface OrbitSpike {
   angle: number;
   evolved: boolean;
   trail: Vec2[];
+  ring?: number;
 }
 
 export interface Particle {

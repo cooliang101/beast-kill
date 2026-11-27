@@ -104,7 +104,7 @@ export class Game {
     this.loop = new FixedLoop(
       (dt) => {
         if (this.state === 'PLAYING') {
-          updateWorld(this.world, dt, this.input.moveVector());
+          updateWorld(this.world, dt, this.input.moveVector(), this.input.consumeDash());
         }
       },
       () => {
@@ -286,6 +286,7 @@ export class Game {
       ['btnOpenCodexHud', () => openCodex(this, 'build')],
       ['activeOrgansHud', () => { if (this.state === 'PLAYING') openCodex(this, 'build'); }],
       ['passiveGenesHud', () => { if (this.state === 'PLAYING') openCodex(this, 'build'); }],
+      ['btnDash', () => { if (this.state === 'PLAYING') this.input.requestDash(); }],
       ['btnCloseCodex', () => closeCodex(this)],
       ['tabBtnBuild', () => switchCodexTab('build')],
       ['tabBtnForms', () => switchCodexTab('forms')],

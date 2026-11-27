@@ -57,6 +57,15 @@ export function createPlayer(form: BeastForm, startOrganId = 'claw'): PlayerStat
     passives: [],
     geneCounts: emptyGeneCounts(),
     meta: { hpPct: 0, speedPct: 0, dmgPct: 0, critAdd: 0, armorAdd: 0 },
+    dashTimer: 0,
+    dashCooldown: 0,
+    dashMaxCooldown: BALANCE.dashCooldown,
+    dashDirX: 1,
+    dashDirY: 0,
+    formCycle: 0,
+    nirvanaCd: 0,
+    bloodKillCounter: 0,
+    phantomEchoCd: 0,
   };
 }
 
@@ -68,6 +77,9 @@ function createPools(): Pools {
       maxHp: 1, hp: 1, speed: 1, radius: 10, isBoss: false, name: '', typeIndex: 0,
       behavior: 'chaser', actionTimer: 0, actionState: 0, dashVx: 0, dashVy: 0,
       elite: false, affix: 'none', contactMult: 1, kbImmune: false, regen: 0,
+      slowTimer: 0, slowFactor: 1, burnTimer: 0, burnDmg: 0,
+      poisonStacks: 0, poisonTimer: 0, shockTimer: 0, bleedTimer: 0,
+      dotTickTimer: 0.5, reactionCd: 0,
     })),
     enemyShot: new Pool<EnemyShot>(() => ({
       x: 0, y: 0, vx: 0, vy: 0, r: 9, color: '#f87171', dmg: 0, life: 0,
@@ -75,7 +87,7 @@ function createPools(): Pools {
     projectile: new Pool(() => ({
       x: 0, y: 0, vx: 0, vy: 0, r: 8, color: '#fff', dmg: 0, pierce: 1,
       style: 'ice_sword' as const, evo: false, homing: false, hasTrail: false,
-      rot: 0, life: 0, trail: [],
+      rot: 0, life: 0, trail: [], element: undefined,
     })),
     slash: new Pool(() => ({
       x: 0, y: 0, angle: 0, radius: 0, color: '#fff', life: 0, maxLife: 1, isGiant: false,
@@ -93,17 +105,17 @@ function createPools(): Pools {
     })),
     meteor: new Pool(() => ({
       startX: 0, startY: 0, targetX: 0, targetY: 0, radius: 0, color: '#fff',
-      dmg: 0, isEvolved: false, progress: 0, speed: 3.4,
+      dmg: 0, isEvolved: false, progress: 0, speed: 3.4, element: undefined,
     })),
     zone: new Pool(() => ({
       x: 0, y: 0, r: 0, color: '#fff', dmg: 0, life: 0, maxLife: 1,
-      tickTimer: 0, type: 'poison_web' as const, rot: 0,
+      tickTimer: 0, type: 'poison_web' as const, rot: 0, element: undefined,
     })),
     tornado: new Pool(() => ({
       x: 0, y: 0, vx: 0, vy: 0, r: 0, color: '#34d399', dmg: 0,
-      life: 0, tickTimer: 0, phase: 0,
+      life: 0, tickTimer: 0, phase: 0, element: undefined, infused: null,
     })),
-    spike: new Pool(() => ({ x: 0, y: 0, angle: 0, evolved: false, trail: [] })),
+    spike: new Pool(() => ({ x: 0, y: 0, angle: 0, evolved: false, trail: [], ring: 0 })),
     particle: new Pool(() => ({
       x: 0, y: 0, vx: 0, vy: 0, r: 2, color: '#fff', life: 0, maxLife: 1,
     })),

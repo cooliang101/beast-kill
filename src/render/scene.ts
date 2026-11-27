@@ -36,6 +36,7 @@ import { drawMythicalBeast } from './painter';
 import { texelRadius, TEXEL } from './pixel';
 import { createMapFeatures } from '../game/world';
 import { AFFIX_COLORS } from '../game/spawn';
+import { getPassiveLevel } from '../progression/genes';
 import type { MapFeature } from '../game/world';
 import type { GameState, World } from '../game/types';
 import type { Input } from '../core/input';
@@ -470,7 +471,7 @@ export class GameScene {
             else g.lineTo(x, y);
           }
           g.closePath();
-          g.stroke({ width: TEXEL + 1, color: 0xf43f5e });
+          g.stroke({ width: TEXEL + 1, color: z.color || 0xf43f5e });
           break;
         }
 
@@ -540,6 +541,12 @@ export class GameScene {
 
       const s = this.enemyPool.acquire();
       s.texture = e.hurtTimer > 0 ? set.white : frame;
+      if (e.hurtTimer <= 0) {
+        if (e.slowTimer > 0) s.tint = 0x7dd3fc;
+        else if (e.poisonStacks > 0) s.tint = 0xbef264;
+        else if (e.burnTimer > 0) s.tint = 0xfdba74;
+        else if (e.shockTimer > 0) s.tint = 0xfef08a;
+      }
       s.position.set(Math.round(e.x), Math.round(e.y));
       s.rotation = e.angle;
       s.scale.set(e.radius / set.texelR);
@@ -618,11 +625,30 @@ export class GameScene {
     const ctx = this.playerCtx;
     const c = this.playerCanvas.width / 2;
     ctx.clearRect(0, 0, this.playerCanvas.width, this.playerCanvas.height);
-    drawMythicalBeast(ctx, player.form, c, c, rT, 0, player.walkPhase, player.hurtTimer);
+    drawMythicalBeast(ctx, player.form, c, c, rT, 0, player.walkPhase, player.dashTimer > 0 ? 0 : player.hurtTimer);
     this.playerSource.update();
 
     this.playerSprite.position.set(Math.round(player.x), Math.round(player.y));
     this.playerSprite.rotation = player.angle;
+
+    // 幻梦毒瘴光环渲染
+    const miasmaLv = getPassiveLevel(player, 'miasma');
+    if (miasmaLv > 0) {
+      const auraR = 135 + miasmaLv * 18;
+      const g = this.zonePool.acquire();
+      g.alpha = 0.4;
+      steppedCirclePath(g, player.x, player.y, auraR, 20);
+      g.fill({ color: 0x84cc16, alpha: 0.06 }).stroke({ width: TEXEL, color: 0x84cc16 });
+    }
+
+    // 血脉冲刺无敌残影环
+    if (player.dashTimer > 0) {
+      const g = this.zonePool.acquire();
+      g.blendMode = 'add';
+      g.alpha = 0.85;
+      steppedCirclePath(g, player.x, player.y, player.radius + 14, 14);
+      g.stroke({ width: TEXEL * 2, color: 0xfde047 });
+    }
   }
 
   // ---------------------------------------------------------------- 战斗特效
@@ -652,6 +678,7 @@ export class GameScene {
       const s = this.spikePool.acquire();
       s.blendMode = 'add';
       s.texture = sp.evolved ? textures.spikeEvolved : textures.spikeNormal;
+      if (sp.evolved && sp.ring === 1) s.tint = 0xfb923c;
       s.position.set(Math.round(sp.x), Math.round(sp.y));
       s.rotation = sp.angle;
       s.scale.set(spikeScale);
@@ -824,7 +851,7 @@ export class GameScene {
           g.lineTo(q(tor.x + ox + Math.cos(a + 0.3) * rr), q(tor.y + oy + Math.sin(a + 0.3) * rr));
         }
       }
-      g.stroke({ width: TEXEL, color: 0x34d399, cap: 'butt' });
+      g.stroke({ width: TEXEL, color: tor.color || 0x34d399, cap: 'butt' });
     }
   }
 

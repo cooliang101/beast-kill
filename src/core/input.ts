@@ -7,12 +7,14 @@ export class Input {
   enabled = false;
   private readonly canvas: HTMLCanvasElement;
   private activePointerId: number | null = null;
+  private dashQueued = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('contextmenu', this.onContextMenu);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
@@ -23,6 +25,7 @@ export class Input {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
@@ -30,8 +33,27 @@ export class Input {
     this.onBlur();
   }
 
+  requestDash(): void {
+    if (this.enabled) this.dashQueued = true;
+  }
+
+  consumeDash(): boolean {
+    const v = this.dashQueued;
+    this.dashQueued = false;
+    return v;
+  }
+
+  private onContextMenu = (e: MouseEvent): void => {
+    if (this.enabled) e.preventDefault();
+  };
+
   private onKeyDown = (e: KeyboardEvent): void => {
-    this.keys[e.key.toLowerCase()] = true;
+    const key = e.key.toLowerCase();
+    this.keys[key] = true;
+    if (this.enabled && !e.repeat && (e.code === 'Space' || key === ' ' || key === 'shift')) {
+      if (e.code === 'Space' || key === ' ') e.preventDefault();
+      this.dashQueued = true;
+    }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
@@ -40,6 +62,11 @@ export class Input {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (!this.enabled) return;
+    if (e.button === 2) {
+      e.preventDefault();
+      this.dashQueued = true;
+      return;
+    }
     this.activePointerId = e.pointerId;
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -84,6 +111,7 @@ export class Input {
     for (const k of Object.keys(this.keys)) this.keys[k] = false;
     this.activePointerId = null;
     this.pointer.active = false;
+    this.dashQueued = false;
   };
 
   /** 归一化移动向量（键盘 + 指针摇杆合成，未归一化前与 demo 一致由调用方处理） */

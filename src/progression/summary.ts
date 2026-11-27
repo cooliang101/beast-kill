@@ -2,9 +2,12 @@
 // 把玩家当前形态/器官/被动换算成：派生属性数值 + 每个器官的超武觉醒状态。
 // UI（buildPanel）只负责渲染，不做任何数值推导。
 
+import { BALANCE } from '../config/balance';
+import { GENE_TAGS } from '../config/genes';
 import { ACTIVE_ORGANS } from '../config/organs';
 import { PASSIVE_GENES } from '../config/passives';
-import type { OrganDef, PassiveDef } from '../config/types';
+import { BOND_DEFS, getGeneBondTier, windCdrBonus } from '../combat/synergy';
+import type { GeneId, OrganDef, PassiveDef } from '../config/types';
 import type { PlayerState } from '../game/types';
 import { getPassiveLevel } from './genes';
 
@@ -43,11 +46,29 @@ export interface DerivedStats {
   armorBonus: number;
   radiusBonusPct: number;
   pierceBonus: number;
+  meleeBonusPct: number;
+  fireDmgBonusPct: number;
+  dotDmgBonusPct: number;
+  projSpeedBonusPct: number;
+  phantomDmgBonusPct: number;
+  miasmaSlowPct: number;
+}
+
+export interface BondSummaryEntry {
+  id: GeneId;
+  name: string;
+  color: string;
+  count: number;
+  tier: 0 | 1 | 2 | 3;
+  nextThreshold: number | null;
+  title: string;
+  activeDesc: string;
 }
 
 export interface BuildSummary {
   organs: BuildOrganEntry[];
   passives: BuildPassiveEntry[];
+  bonds: BondSummaryEntry[];
   ownedOrganCount: number;
   ownedPassiveCount: number;
   awakenedCount: number;
@@ -100,13 +121,14 @@ export function summarizeBuild(player: PlayerState): BuildSummary {
   const bloodSLv = getPassiveLevel(player, 'blood_s');
   const crystalLv = getPassiveLevel(player, 'crystal');
   const stomachLv = getPassiveLevel(player, 'stomach');
+  const miasmaLv = getPassiveLevel(player, 'miasma');
 
   const derived: DerivedStats = {
     critChance: 0.08 + spiritLv * 0.08,
     lifestealChance: fangLv > 0 ? 0.2 : 0,
     lifestealAmount: fangLv * 0.7,
-    // 与 updateWeapons 的 cdr 公式一致：冷却系数下限 0.35
-    cdrReduction: 1 - Math.max(0.35, 1 - nerveLv * 0.1),
+    // 与 updateWeapons 的 cdr 公式一致：冷却系数下限 0.28（nerve + 风系羁绊）
+    cdrReduction: 1 - Math.max(0.28, 1 - nerveLv * 0.1 - windCdrBonus(player)),
     areaMult: 1 + coreLv * 0.18 + bloodSLv * 0.15,
     regenPerSec: heartLv * 2.5,
     pullRange: (115 + stomachLv * 42) * (player.form.id === 'chaos_cub' ? 1.25 : 1),
@@ -117,11 +139,35 @@ export function summarizeBuild(player: PlayerState): BuildSummary {
     armorBonus: carapaceLv * 5,
     radiusBonusPct: muscleLv * 0.06,
     pierceBonus: crystalLv,
+    meleeBonusPct: muscleLv * 0.2,
+    fireDmgBonusPct: coreLv * 0.12,
+    dotDmgBonusPct: bloodSLv * 0.2,
+    projSpeedBonusPct: featherLv * 0.2,
+    phantomDmgBonusPct: spiritLv * 0.18,
+    miasmaSlowPct: miasmaLv > 0 ? Math.min(0.55, 0.15 + miasmaLv * 0.07) : 0,
   };
+
+  const bonds: BondSummaryEntry[] = Object.values(GENE_TAGS).map((gt) => {
+    const count = player.geneCounts[gt.id] || 0;
+    const tier = getGeneBondTier(player, gt.id);
+    const nextThreshold = BALANCE.bondThresholds.find((t) => count < t) ?? null;
+    const def = BOND_DEFS[gt.id];
+    return {
+      id: gt.id,
+      name: gt.name,
+      color: gt.color,
+      count,
+      tier,
+      nextThreshold,
+      title: def.title,
+      activeDesc: tier > 0 ? def.tiers[tier - 1] : `4 点亲和激活：${def.tiers[0]}`,
+    };
+  });
 
   return {
     organs,
     passives,
+    bonds,
     ownedOrganCount: organs.filter((o) => o.owned).length,
     ownedPassiveCount: passives.filter((p) => p.owned).length,
     awakenedCount: organs.filter((o) => o.status === 'awakened').length,

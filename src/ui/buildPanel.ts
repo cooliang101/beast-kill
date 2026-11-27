@@ -2,6 +2,7 @@
 // 纯渲染层——所有数值来自 progression/summary.ts。
 
 import { GENE_TAGS } from '../config/genes';
+import { REACTION_DEFS } from '../combat/synergy';
 import { clearAndAppend, h } from './dom';
 import { createOrganSvg } from './icons';
 import { drawBuildFormPreview } from './previews';
@@ -176,35 +177,63 @@ export function renderBuildPanel(world: World): void {
   const secs = String(Math.floor(world.time % 60)).padStart(2, '0');
 
   const maxGene = Math.max(1, ...Object.values(player.geneCounts));
-  const geneRows = Object.values(GENE_TAGS).map((gt) => {
-    const val = player.geneCounts[gt.id] || 0;
-    const w = Math.round((val / maxGene) * 100);
+  const geneRows = s.bonds.map((b) => {
+    const w = Math.round((b.count / maxGene) * 100);
+    const stars = b.tier > 0 ? '★'.repeat(b.tier) : '—';
     return h(
       'div',
-      'flex items-center gap-2',
+      'bg-slate-950/60 border border-slate-700/40 rounded-none p-2 flex flex-col gap-1',
       h(
-        'span',
-        {
-          className: 'badge-nowrap text-[11px] font-bold w-10 shrink-0',
-          style: { color: gt.color },
-        },
-        gt.name,
+        'div',
+        'flex items-center gap-2',
+        h(
+          'span',
+          {
+            className: 'badge-nowrap text-[11px] font-bold w-10 shrink-0',
+            style: { color: b.color },
+          },
+          b.name,
+        ),
+        h(
+          'div',
+          'flex-1 h-2 bg-slate-950 rounded-none overflow-hidden border border-slate-700/40',
+          h('div', {
+            className: 'h-full rounded-none',
+            style: { width: `${w}%`, background: b.color },
+          }),
+        ),
+        h(
+          'span',
+          'badge-nowrap text-[11px] font-mono font-bold text-slate-200 w-7 text-right shrink-0',
+          b.count,
+        ),
+        h(
+          'span',
+          `badge-nowrap text-[10px] font-bold ${b.tier > 0 ? 'text-amber-300' : 'text-slate-500'}`,
+          `${b.title} ${stars}`,
+        ),
       ),
       h(
         'div',
-        'flex-1 h-2.5 bg-slate-950 rounded-none overflow-hidden border border-slate-700/40',
-        h('div', {
-          className: 'h-full rounded-none',
-          style: { width: `${w}%`, background: gt.color },
-        }),
-      ),
-      h(
-        'span',
-        'badge-nowrap text-[11px] font-mono font-bold text-slate-300 w-7 text-right shrink-0',
-        val,
+        `text-[10px] leading-snug ${b.tier > 0 ? 'text-emerald-300/90' : 'text-slate-500'}`,
+        b.activeDesc + (b.nextThreshold ? `（下一阶 ${b.nextThreshold} 点）` : '（已满阶）'),
       ),
     );
   });
+
+  const reactionCards = REACTION_DEFS.map((r) =>
+    h(
+      'div',
+      'bg-slate-950/75 border border-amber-500/25 rounded-none p-2.5 flex flex-col gap-1',
+      h(
+        'div',
+        'flex items-center justify-between gap-2',
+        h('span', { className: 'text-xs font-bold', style: { color: r.color } }, r.name),
+        h('span', 'badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-900 border border-slate-700 text-slate-300 font-bold', r.formula),
+      ),
+      h('p', 'text-[10px] text-slate-300 leading-snug', r.desc),
+    ),
+  );
 
   const root = h(
     'div',
@@ -272,22 +301,34 @@ export function renderBuildPanel(world: World): void {
           statCell('弹射穿透', `+${d.pierceBonus}`, 'text-sky-300'),
           statCell('气血加成', `+${pct(d.hpBonusPct)}`, 'text-rose-300'),
           statCell('攻击加成', `+${pct(d.dmgBonusPct)}`, 'text-amber-300'),
-          statCell('移速加成', `+${pct(d.speedBonusPct)}`, 'text-emerald-300'),
-          statCell('体型加成', `+${pct(d.radiusBonusPct)}`, 'text-slate-300'),
+          statCell('近战/击退', `+${pct(d.meleeBonusPct)}`, 'text-amber-200'),
+          statCell('持续毒伤', `+${pct(d.dotDmgBonusPct)}`, 'text-lime-300'),
         ),
       ),
     ),
-    // 九大基因亲和度
+    // 九大基因亲和度与羁绊法则
     h(
       'div',
       'bg-slate-900/90 border border-amber-500/25 rounded-none p-4',
       h(
         'div',
         'flex items-center justify-between mb-3',
-        h('div', 'text-xs font-bold text-amber-400', '🧬 九大基因亲和度（决定下次进化 9 选 3 的匹配权重）'),
+        h('div', 'text-xs font-bold text-amber-400', '🧬 九大基因亲和度与羁绊法则（4 / 8 / 12 激活 1~3 阶法则）'),
         h('div', 'text-[11px] text-slate-400', `总权重 ${s.geneTotal}`),
       ),
-      h('div', 'grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-2', ...geneRows),
+      h('div', 'grid grid-cols-1 md:grid-cols-3 gap-2.5', ...geneRows),
+    ),
+    // 元素共鸣反应
+    h(
+      'div',
+      'bg-slate-900/90 border border-amber-500/25 rounded-none p-4',
+      h(
+        'div',
+        'flex items-center justify-between mb-2.5',
+        h('div', 'text-xs font-bold text-amber-300', '⚡ 跨属性元素共鸣（混搭器官或真身即可自动触发）'),
+        h('span', 'text-[11px] text-slate-400', '对应基因与被动可放大反应伤害'),
+      ),
+      h('div', 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5', ...reactionCards),
     ),
     // 攻击器官
     h(

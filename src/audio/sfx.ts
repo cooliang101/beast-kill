@@ -6,6 +6,8 @@ export class SoundSystem {
   private enabled = true;
   private lastHitTime = 0;
   private lastDevourTime = 0;
+  private lastDashTime = 0;
+  private lastReactionTime = 0;
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
@@ -95,6 +97,49 @@ export class SoundSystem {
       gain.connect(ctx.destination);
       osc.start(now + idx * 0.07);
       osc.stop(now + idx * 0.07 + 0.4);
+    });
+  }
+
+  playDash(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastDashTime < 120) return;
+    this.lastDashTime = nowMs;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  playReaction(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastReactionTime < 120) return;
+    this.lastReactionTime = nowMs;
+
+    const now = ctx.currentTime;
+    [523.2, 784.0].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+      gain.gain.setValueAtTime(0.07, now + idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.04);
+      osc.stop(now + idx * 0.04 + 0.16);
     });
   }
 }

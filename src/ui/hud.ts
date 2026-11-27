@@ -6,6 +6,7 @@ import { BALANCE } from '../config/balance';
 import { ACTIVE_ORGANS } from '../config/organs';
 import { PASSIVE_GENES } from '../config/passives';
 import { GENE_TAGS } from '../config/genes';
+import { BOND_DEFS, getGeneBondTier } from '../combat/synergy';
 import { clearAndAppend, h } from './dom';
 import { createOrganSvg } from './icons';
 import type { World } from '../game/types';
@@ -31,6 +32,9 @@ export class Hud {
   private readonly timerText = byId('hudTimer');
   private readonly killsText = byId('hudKills');
   private readonly bossesText = document.getElementById('hudBosses');
+  private readonly dashBtn = document.getElementById('btnDash');
+  private readonly dashCdBar = document.getElementById('dashCdBar');
+  private readonly dashCdText = document.getElementById('dashCdText');
   private readonly bossWarning = byId('bossWarning');
   private readonly bossNameText = byId('bossNameText');
 
@@ -41,6 +45,8 @@ export class Hud {
   private lastTimer = '';
   private lastKills = -1;
   private lastBosses = -1;
+  private lastDashPct = -1;
+  private lastDashText = '';
 
   constructor(private readonly world: World) {}
 
@@ -62,18 +68,26 @@ export class Hud {
 
     const geneBadges = Object.values(GENE_TAGS).map((gt) => {
       const val = player.geneCounts[gt.id] || 0;
+      const tier = getGeneBondTier(player, gt.id);
+      const bond = BOND_DEFS[gt.id];
+      const stars = tier > 0 ? '★'.repeat(tier) : '';
+      const tip = tier > 0
+        ? `${bond.title}（${tier}阶）：${bond.tiers[tier - 1]}`
+        : `${bond.title}：4/8/12 点亲和激活 1/2/3 阶法则`;
       return h(
         'span',
         {
           className: `badge-nowrap px-1.5 py-0.5 rounded-none text-[11px] font-bold flex items-center gap-0.5 ${val > 0 ? '' : 'opacity-45'}`,
+          title: tip,
           style: {
             background: val > 0 ? gt.bg : 'rgba(30,41,59,0.5)',
             color: val > 0 ? gt.color : '#64748b',
-            border: `1px solid ${val > 0 ? gt.color + '66' : 'rgba(100,116,139,0.2)'}`,
+            border: `1px solid ${tier > 0 ? gt.color : val > 0 ? gt.color + '66' : 'rgba(100,116,139,0.2)'}`,
           },
         },
         gt.name,
         h('b', null, val),
+        stars ? h('span', 'text-[9px] text-amber-300', stars) : null,
       );
     });
     clearAndAppend(
@@ -190,6 +204,26 @@ export class Hud {
     if (this.bossesText && this.world.bossesKilled !== this.lastBosses) {
       this.lastBosses = this.world.bossesKilled;
       this.bossesText.textContent = `${this.world.bossesKilled}/${BALANCE.victoryBosses}`;
+    }
+
+    if (this.dashCdText && this.dashCdBar && this.dashBtn) {
+      const maxCd = Math.max(0.1, player.dashMaxCooldown || BALANCE.dashCooldown);
+      const ready = player.dashCooldown <= 0;
+      const pct = ready ? 100 : Math.max(0, Math.min(100, Math.round(((maxCd - player.dashCooldown) / maxCd) * 100)));
+      const text = ready ? '就绪' : `${player.dashCooldown.toFixed(1)}s`;
+      if (pct !== this.lastDashPct) {
+        this.lastDashPct = pct;
+        this.dashCdBar.style.width = `${pct}%`;
+        this.dashCdBar.classList.toggle('bg-amber-400', ready);
+        this.dashCdBar.classList.toggle('bg-slate-500', !ready);
+        this.dashBtn.classList.toggle('opacity-70', !ready);
+      }
+      if (text !== this.lastDashText) {
+        this.lastDashText = text;
+        this.dashCdText.textContent = text;
+        this.dashCdText.classList.toggle('text-emerald-300', ready);
+        this.dashCdText.classList.toggle('text-slate-400', !ready);
+      }
     }
   }
 

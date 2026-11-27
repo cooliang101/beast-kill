@@ -1,7 +1,9 @@
 // 战斗特效生成器。所有 AOE 命中判定改为空间哈希圆查询 + 距离精筛，
 // 语义与原 demo 的全遍历一致（含各自的判定半径规则）。
 
+import { getPassiveLevel } from '../progression/genes';
 import { dealDamage } from './damage';
+import type { GeneId } from '../config/types';
 import type { Enemy, ProjectileStyle, Vec2, World } from '../game/types';
 
 interface HitOpts {
@@ -10,9 +12,14 @@ interface HitOpts {
   /** 扇形判定中心角（如爪击）；不传则全圆 */
   angleCenter?: number;
   angleHalf?: number;
+  element?: GeneId;
+  exclude?: Enemy;
+  isReaction?: boolean;
+  /** 在敌人循环内部因 splice 导致网格下标过期时直接遍历 enemies */
+  scanAll?: boolean;
 }
 
-/** 圆形 AOE 命中：网格粗筛 + 精确判定 */
+/** 圆形 AOE 命中：网格粗筛（或安全全扫）+ 精确判定 */
 export function hitCircle(
   world: World,
   x: number,
@@ -23,21 +30,34 @@ export function hitCircle(
   knockback: number,
   opts: HitOpts = {},
 ): void {
-  const qr = r + (opts.addEnemyRadius ? 48 : 0);
-  const idx = world.grid.queryCircle(x, y, qr);
   const enemies = world.enemies;
-  for (let k = 0; k < idx.length; k++) {
-    const e = enemies[idx[k]];
+  const check = (e: Enemy | undefined): void => {
+    if (!e || (opts.exclude && e === opts.exclude)) return;
     const dx = e.x - x;
     const dy = e.y - y;
     const eff = opts.addEnemyRadius ? r + e.radius : r;
-    if (dx * dx + dy * dy > eff * eff) continue;
+    if (dx * dx + dy * dy > eff * eff) return;
     if (opts.angleCenter !== undefined) {
       const a = Math.atan2(dy, dx);
       const diff = Math.atan2(Math.sin(a - opts.angleCenter), Math.cos(a - opts.angleCenter));
-      if (Math.abs(diff) >= (opts.angleHalf ?? 1.35)) continue;
+      if (Math.abs(diff) >= (opts.angleHalf ?? 1.35)) return;
     }
-    dealDamage(world, e, dmg, color, knockback);
+    const dealOpts =
+      opts.element !== undefined || opts.isReaction !== undefined
+        ? { element: opts.element, isReaction: opts.isReaction }
+        : undefined;
+    dealDamage(world, e, dmg, color, knockback, dealOpts);
+  };
+
+  if (opts.scanAll) {
+    for (let k = 0; k < enemies.length; k++) check(enemies[k]);
+    return;
+  }
+
+  const qr = r + (opts.addEnemyRadius ? 48 : 0);
+  const idx = world.grid.queryCircle(x, y, qr);
+  for (let k = 0; k < idx.length; k++) {
+    check(enemies[idx[k]]);
   }
 }
 
@@ -52,6 +72,7 @@ export function spawnClawSlash(
   color: string,
   dmg: number,
   isGiant = false,
+  element: GeneId = 'blood',
 ): void {
   const s = world.pools.slash.acquire();
   s.x = x;
@@ -65,7 +86,7 @@ export function spawnClawSlash(
   world.slashes.push(s);
 
   hitCircle(world, x, y, radius + 25, dmg, color, isGiant ? 10 : 5,
-    isGiant ? {} : { angleCenter: angle, angleHalf: 1.35 });
+    isGiant ? { element } : { angleCenter: angle, angleHalf: 1.35, element });
 }
 
 // ---------------------------------------------------------------- 分形天雷
@@ -92,6 +113,7 @@ export function spawnLightningChain(
   dmg: number,
   color = '#facc15',
   isEvolved = false,
+  element: GeneId = 'thunder',
 ): void {
   let currX = startX;
   let currY = startY;
@@ -102,7 +124,7 @@ export function spawnLightningChain(
     const idx = world.grid.queryCircle(currX, currY, 360);
     for (let k = 0; k < idx.length; k++) {
       const e = world.enemies[idx[k]];
-      if (hitSet.has(e)) continue;
+      if (!e || hitSet.has(e)) continue;
       const dx = e.x - currX;
       const dy = e.y - currY;
       const dSq = dx * dx + dy * dy;
@@ -113,7 +135,10 @@ export function spawnLightningChain(
     }
     if (!best) break;
     hitSet.add(best);
-    dealDamage(world, best, dmg, color, 2);
+    dealDamage(world, best, dmg, color, 2, { element });
+    if (isEvolved) {
+      hitCircle(world, best.x, best.y, 68, Math.round(dmg * 0.45), color, 2, { element, exclude: best, isReaction: true });
+    }
 
     const bolt = world.pools.bolt.acquire();
     fillBoltSegments(bolt.pts, currX, currY, best.x, best.y, 34);
@@ -151,6 +176,7 @@ export function spawnLaserBeam(
   color: string,
   dmg: number,
   isEvolved = false,
+  element: GeneId = 'phantom',
 ): void {
   const endX = x + Math.cos(angle) * length;
   const endY = y + Math.sin(angle) * length;
@@ -173,6 +199,7 @@ export function spawnLaserBeam(
   const l2 = length * length;
   for (let k = 0; k < idx.length; k++) {
     const e = world.enemies[idx[k]];
+    if (!e) continue;
     let t = ((e.x - x) * (endX - x) + (e.y - y) * (endY - y)) / l2;
     t = Math.max(0, Math.min(1, t));
     const projX = x + t * (endX - x);
@@ -181,7 +208,7 @@ export function spawnLaserBeam(
     const dy = e.y - projY;
     const hitR = e.radius + width * 1.4;
     if (dx * dx + dy * dy <= hitR * hitR) {
-      dealDamage(world, e, dmg, color, 3);
+      dealDamage(world, e, dmg, color, 3, { element });
     }
   }
 }
@@ -197,6 +224,7 @@ export function spawnAbyssTentacles(
   color: string,
   dmg: number,
   pullIn = false,
+  element: GeneId = 'dark',
 ): void {
   for (let i = 0; i < count; i++) {
     const t = world.pools.tentacle.acquire();
@@ -210,7 +238,7 @@ export function spawnAbyssTentacles(
     t.maxLife = 0.55;
     world.tentacles.push(t);
   }
-  hitCircle(world, x, y, maxLen + 25, dmg, color, pullIn ? -16 : 8);
+  hitCircle(world, x, y, maxLen + 25, dmg, color, pullIn ? -16 : 8, { element });
 }
 
 // ---------------------------------------------------------------- 天火流星
@@ -223,6 +251,7 @@ export function spawnMeteorStrike(
   color: string,
   dmg: number,
   isEvolved = false,
+  element: GeneId = 'fire',
 ): void {
   const m = world.pools.meteor.acquire();
   m.startX = targetX - 180;
@@ -235,6 +264,7 @@ export function spawnMeteorStrike(
   m.isEvolved = isEvolved;
   m.progress = 0;
   m.speed = 3.4;
+  m.element = element;
   world.meteors.push(m);
 }
 
@@ -251,6 +281,7 @@ export function spawnGroundZone(
   type: World['zones'][number]['type'],
   rot: number,
   tickTimer = 0,
+  element?: GeneId,
 ): void {
   const z = world.pools.zone.acquire();
   z.x = x;
@@ -263,6 +294,7 @@ export function spawnGroundZone(
   z.tickTimer = tickTimer;
   z.type = type;
   z.rot = rot;
+  z.element = element;
   world.zones.push(z);
 }
 
@@ -283,14 +315,16 @@ export interface ProjectileConfig {
   hasTrail?: boolean;
   rot?: number;
   life: number;
+  element?: GeneId;
 }
 
 export function spawnProjectile(world: World, cfg: ProjectileConfig): void {
+  const spdMult = 1 + getPassiveLevel(world.player, 'feather') * 0.2;
   const p = world.pools.projectile.acquire();
   p.x = cfg.x;
   p.y = cfg.y;
-  p.vx = cfg.vx;
-  p.vy = cfg.vy;
+  p.vx = cfg.vx * spdMult;
+  p.vy = cfg.vy * spdMult;
   p.r = cfg.r;
   p.color = cfg.color;
   p.dmg = cfg.dmg;
@@ -301,6 +335,7 @@ export function spawnProjectile(world: World, cfg: ProjectileConfig): void {
   p.hasTrail = cfg.hasTrail ?? false;
   p.rot = cfg.rot ?? 0;
   p.life = cfg.life;
+  p.element = cfg.element;
   p.trail.length = 0;
   world.projectiles.push(p);
 }

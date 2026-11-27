@@ -5,7 +5,8 @@
 import { ACTIVE_ORGANS } from '../config/organs';
 import { PASSIVE_GENES } from '../config/passives';
 import { GENE_TAGS } from '../config/genes';
-import { getOrganSvg } from './icons';
+import { clearAndAppend, h } from './dom';
+import { createOrganSvg } from './icons';
 import type { World } from '../game/types';
 
 function byId(id: string): HTMLElement {
@@ -56,39 +57,71 @@ export class Hud {
     this.formName.textContent = player.form.name;
     this.levelText.textContent = `Lv.${player.level}`;
 
-    this.geneBar.innerHTML = `<span class="text-[11px] text-amber-300/80 mr-1 font-bold badge-nowrap">基因亲和:</span>`;
-    Object.values(GENE_TAGS).forEach((gt) => {
+    const geneBadges = Object.values(GENE_TAGS).map((gt) => {
       const val = player.geneCounts[gt.id] || 0;
-      const badge = document.createElement('span');
-      badge.className = 'badge-nowrap px-1.5 py-0.5 rounded-none text-[11px] font-bold flex items-center gap-0.5';
-      badge.style.background = val > 0 ? gt.bg : 'rgba(30,41,59,0.5)';
-      badge.style.color = val > 0 ? gt.color : '#64748b';
-      badge.style.border = `1px solid ${val > 0 ? gt.color + '66' : 'rgba(100,116,139,0.2)'}`;
-      badge.innerHTML = `${gt.name}<b>${val}</b>`;
-      this.geneBar.appendChild(badge);
+      return h(
+        'span',
+        {
+          className: 'badge-nowrap px-1.5 py-0.5 rounded-none text-[11px] font-bold flex items-center gap-0.5',
+          style: {
+            background: val > 0 ? gt.bg : 'rgba(30,41,59,0.5)',
+            color: val > 0 ? gt.color : '#64748b',
+            border: `1px solid ${val > 0 ? gt.color + '66' : 'rgba(100,116,139,0.2)'}`,
+          },
+        },
+        gt.name,
+        h('b', null, val),
+      );
     });
+    clearAndAppend(
+      this.geneBar,
+      h('span', 'text-[11px] text-amber-300/80 mr-1 font-bold badge-nowrap', '基因亲和:'),
+      ...geneBadges,
+    );
 
-    this.activeSlots.innerHTML = '';
+    const activeEls: HTMLElement[] = [];
     player.organs.forEach((o) => {
       const def = ACTIVE_ORGANS.find((a) => a.id === o.id);
       if (!def) return;
-      const div = document.createElement('div');
-      div.className = `w-8 h-8 rounded-none bg-slate-950 p-1 relative border ${o.evolved ? 'border-amber-400 shadow-[0_0_8px_#fbbf24]' : 'border-amber-500/40'}`;
-      div.title = `${o.evolved ? def.synergyName : def.name} (Lv.${o.level})`;
-      div.innerHTML = `${getOrganSvg(def.id, def.color)}<span class="absolute -bottom-1 -right-1 text-[9px] bg-slate-900 px-1 rounded-none font-bold text-amber-300">${o.evolved ? '★' : o.level}</span>`;
-      this.activeSlots.appendChild(div);
+      activeEls.push(
+        h(
+          'div',
+          {
+            className: `w-8 h-8 rounded-none bg-slate-950 p-1 relative border ${o.evolved ? 'border-amber-400 shadow-[0_0_8px_#fbbf24]' : 'border-amber-500/40'}`,
+            title: `${o.evolved ? def.synergyName : def.name} (Lv.${o.level})`,
+          },
+          createOrganSvg(def.id, def.color),
+          h(
+            'span',
+            'absolute -bottom-1 -right-1 text-[9px] bg-slate-900 px-1 rounded-none font-bold text-amber-300',
+            o.evolved ? '★' : o.level,
+          ),
+        ),
+      );
     });
+    clearAndAppend(this.activeSlots, ...activeEls);
 
-    this.passiveSlots.innerHTML = '';
+    const passiveEls: HTMLElement[] = [];
     player.passives.forEach((p) => {
       const def = PASSIVE_GENES.find((g) => g.id === p.id);
       if (!def) return;
-      const div = document.createElement('div');
-      div.className = 'w-8 h-8 rounded-none bg-slate-950 p-1 relative border border-cyan-500/40';
-      div.title = `${def.name} (Lv.${p.level})`;
-      div.innerHTML = `${getOrganSvg(def.id, def.color)}<span class="absolute -bottom-1 -right-1 text-[9px] bg-slate-900 px-1 rounded-none font-bold text-cyan-300">${p.level}</span>`;
-      this.passiveSlots.appendChild(div);
+      passiveEls.push(
+        h(
+          'div',
+          {
+            className: 'w-8 h-8 rounded-none bg-slate-950 p-1 relative border border-cyan-500/40',
+            title: `${def.name} (Lv.${p.level})`,
+          },
+          createOrganSvg(def.id, def.color),
+          h(
+            'span',
+            'absolute -bottom-1 -right-1 text-[9px] bg-slate-900 px-1 rounded-none font-bold text-cyan-300',
+            p.level,
+          ),
+        ),
+      );
     });
+    clearAndAppend(this.passiveSlots, ...passiveEls);
   }
 
   /** 数值刷新：气血/经验/计时/击杀（带变更守卫） */

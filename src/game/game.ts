@@ -136,6 +136,11 @@ export class Game {
     this.scene.reducedMotion = enabled;
   }
 
+  /** 同步宿主容器与渲染器尺寸 */
+  resize(): void {
+    this.scene.syncViewportSize();
+  }
+
   /** 页面隐藏/切出时自动暂停（仅 PLAYING 时生效） */
   pauseForVisibility(): void {
     if (this.state === 'PLAYING') {

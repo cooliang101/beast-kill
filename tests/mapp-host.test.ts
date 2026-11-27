@@ -323,4 +323,35 @@ describe('Linux.do mapp host adapter', () => {
     expect(added).toEqual(['Ma Shan Zheng']);
     expect(requested).not.toContain('fonts/h.woff2');
   });
+
+  it('contains no TrustedHTML-forbidden DOM sinks in src/ or mapp/src/', () => {
+    const srcFiles = import.meta.glob('../src/**/*.ts', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+    const mappFiles = import.meta.glob('../mapp/src/**/*.ts', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+
+    const allFiles = Object.entries({ ...srcFiles, ...mappFiles });
+    expect(allFiles.length).toBeGreaterThan(0);
+
+    const forbidden = [
+      /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)\b/,
+      /\bdocument\.write(?:ln)?\b/,
+      /\bnew\s+DOMParser\b/,
+    ];
+
+    const violations: string[] = [];
+    for (const [file, content] of allFiles) {
+      for (const re of forbidden) {
+        const match = re.exec(content);
+        if (match) violations.push(`${file}: matched ${match[0]}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
 });

@@ -2,7 +2,8 @@
 // 纯渲染层——所有数值来自 progression/summary.ts。
 
 import { GENE_TAGS } from '../config/genes';
-import { getOrganSvg } from './icons';
+import { clearAndAppend, h } from './dom';
+import { createOrganSvg } from './icons';
 import { drawBuildFormPreview } from './previews';
 import { summarizeBuild, SYNERGY_STATUS_TEXT } from '../progression/summary';
 import type { BuildOrganEntry, BuildPassiveEntry, SynergyStatus } from '../progression/summary';
@@ -18,14 +19,27 @@ function pct(v: number): string {
   return `${Math.round(v * 100)}%`;
 }
 
-function tagBadges(tags: string[]): string {
-  return tags
-    .map((t) => {
-      const gt = GENE_TAGS[t as keyof typeof GENE_TAGS];
-      if (!gt) return '';
-      return `<span class="badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold" style="background:${gt.bg};color:${gt.color};border:1px solid ${gt.color}66">[${gt.name}]</span>`;
-    })
-    .join('');
+function tagBadgeEls(tags: string[]): HTMLElement[] {
+  const els: HTMLElement[] = [];
+  for (const t of tags) {
+    const gt = GENE_TAGS[t as keyof typeof GENE_TAGS];
+    if (!gt) continue;
+    els.push(
+      h(
+        'span',
+        {
+          className: 'badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold',
+          style: {
+            background: gt.bg,
+            color: gt.color,
+            border: `1px solid ${gt.color}66`,
+          },
+        },
+        `[${gt.name}]`,
+      ),
+    );
+  }
+  return els;
 }
 
 const STATUS_CLASS: Record<SynergyStatus, string> = {
@@ -36,7 +50,7 @@ const STATUS_CLASS: Record<SynergyStatus, string> = {
   locked: 'bg-slate-800/60 text-slate-500 border border-slate-600/30',
 };
 
-function organCard(entry: BuildOrganEntry): string {
+function organCard(entry: BuildOrganEntry): HTMLElement {
   const { def, owned, level, evolved, passiveDef, passiveOwned, passiveLevel, status } = entry;
   const displayName = evolved ? def.synergyName : def.name;
   const desc = evolved ? def.synergyDesc : def.desc;
@@ -44,63 +58,109 @@ function organCard(entry: BuildOrganEntry): string {
   const border = evolved ? 'border-amber-400' : owned ? 'border-amber-500/35' : 'border-slate-700/40';
   const nameCls = evolved ? 'text-amber-300' : 'text-amber-100';
 
-  return `
-    <div class="bg-slate-900/90 border ${border} rounded-none p-3 flex flex-col ${dim}">
-      <div class="flex items-center gap-2.5 mb-2">
-        <div class="w-10 h-10 rounded-none bg-slate-950 border ${owned ? 'border-amber-500/40' : 'border-slate-700/50'} p-1.5 shrink-0">
-          ${getOrganSvg(def.id, def.color)}
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold truncate ${nameCls}">${displayName}</span>
-            ${owned
-              ? `<span class="badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-amber-300 border border-amber-500/30">Lv.${level}${evolved ? ' ★' : ''}</span>`
-              : `<span class="badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-slate-500 border border-slate-700/50">未获得</span>`}
-          </div>
-          <div class="text-[10px] text-slate-400 truncate">${evolved ? `超武觉醒 · 源自【${def.name}】` : '主动攻击器官'}</div>
-        </div>
-        <span class="badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none font-bold ${STATUS_CLASS[status]}">${SYNERGY_STATUS_TEXT[status]}</span>
-      </div>
-      <div class="flex gap-1 flex-wrap mb-1.5">${tagBadges(def.tags)}</div>
-      <p class="text-[11px] text-slate-300 leading-snug flex-1">${desc}</p>
-      <div class="mt-2 pt-1.5 border-t border-amber-500/15 text-[10px] ${passiveOwned ? 'text-emerald-300' : 'text-slate-500'}">
-        配对被动机因：${passiveDef ? passiveDef.name : '—'} ${passiveOwned ? `✓ Lv.${passiveLevel}` : '✗ 未获得'}
-      </div>
-    </div>
-  `;
+  const levelBadge = owned
+    ? h(
+        'span',
+        'badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-amber-300 border border-amber-500/30',
+        `Lv.${level}${evolved ? ' ★' : ''}`,
+      )
+    : h(
+        'span',
+        'badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-slate-500 border border-slate-700/50',
+        '未获得',
+      );
+
+  return h(
+    'div',
+    `bg-slate-900/90 border ${border} rounded-none p-3 flex flex-col ${dim}`,
+    h(
+      'div',
+      'flex items-center gap-2.5 mb-2',
+      h(
+        'div',
+        `w-10 h-10 rounded-none bg-slate-950 border ${owned ? 'border-amber-500/40' : 'border-slate-700/50'} p-1.5 shrink-0`,
+        createOrganSvg(def.id, def.color),
+      ),
+      h(
+        'div',
+        'min-w-0 flex-1',
+        h(
+          'div',
+          'flex items-center gap-1.5',
+          h('span', `font-bold truncate ${nameCls}`, displayName),
+          levelBadge,
+        ),
+        h(
+          'div',
+          'text-[10px] text-slate-400 truncate',
+          evolved ? `超武觉醒 · 源自【${def.name}】` : '主动攻击器官',
+        ),
+      ),
+      h(
+        'span',
+        `badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none font-bold ${STATUS_CLASS[status]}`,
+        SYNERGY_STATUS_TEXT[status],
+      ),
+    ),
+    h('div', 'flex gap-1 flex-wrap mb-1.5', ...tagBadgeEls(def.tags)),
+    h('p', 'text-[11px] text-slate-300 leading-snug flex-1', desc),
+    h(
+      'div',
+      `mt-2 pt-1.5 border-t border-amber-500/15 text-[10px] ${passiveOwned ? 'text-emerald-300' : 'text-slate-500'}`,
+      `配对被动机因：${passiveDef ? passiveDef.name : '—'} ${passiveOwned ? `✓ Lv.${passiveLevel}` : '✗ 未获得'}`,
+    ),
+  );
 }
 
-function passiveCard(entry: BuildPassiveEntry): string {
+function passiveCard(entry: BuildPassiveEntry): HTMLElement {
   const { def, owned, level } = entry;
-  return `
-    <div class="bg-slate-900/90 border ${owned ? 'border-cyan-500/35' : 'border-slate-700/40'} rounded-none p-3 flex flex-col ${owned ? '' : 'opacity-50'}">
-      <div class="flex items-center gap-2.5 mb-2">
-        <div class="w-10 h-10 rounded-none bg-slate-950 border ${owned ? 'border-cyan-500/40' : 'border-slate-700/50'} p-1.5 shrink-0">
-          ${getOrganSvg(def.id, def.color)}
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold truncate text-cyan-100">${def.name}</span>
-            ${owned
-              ? `<span class="badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-cyan-300 border border-cyan-500/30">Lv.${level}</span>`
-              : `<span class="badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-slate-500 border border-slate-700/50">未获得</span>`}
-          </div>
-          <div class="text-[10px] text-slate-400">突变基因</div>
-        </div>
-      </div>
-      <div class="flex gap-1 flex-wrap mb-1.5">${tagBadges(def.tags)}</div>
-      <p class="text-[11px] text-slate-300 leading-snug">${def.desc}</p>
-    </div>
-  `;
+  const levelBadge = owned
+    ? h(
+        'span',
+        'badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-cyan-300 border border-cyan-500/30',
+        `Lv.${level}`,
+      )
+    : h(
+        'span',
+        'badge-nowrap text-[10px] px-1.5 py-0.5 rounded-none bg-slate-950 text-slate-500 border border-slate-700/50',
+        '未获得',
+      );
+
+  return h(
+    'div',
+    `bg-slate-900/90 border ${owned ? 'border-cyan-500/35' : 'border-slate-700/40'} rounded-none p-3 flex flex-col ${owned ? '' : 'opacity-50'}`,
+    h(
+      'div',
+      'flex items-center gap-2.5 mb-2',
+      h(
+        'div',
+        `w-10 h-10 rounded-none bg-slate-950 border ${owned ? 'border-cyan-500/40' : 'border-slate-700/50'} p-1.5 shrink-0`,
+        createOrganSvg(def.id, def.color),
+      ),
+      h(
+        'div',
+        'min-w-0 flex-1',
+        h(
+          'div',
+          'flex items-center gap-1.5',
+          h('span', 'font-bold truncate text-cyan-100', def.name),
+          levelBadge,
+        ),
+        h('div', 'text-[10px] text-slate-400', '突变基因'),
+      ),
+    ),
+    h('div', 'flex gap-1 flex-wrap mb-1.5', ...tagBadgeEls(def.tags)),
+    h('p', 'text-[11px] text-slate-300 leading-snug', def.desc),
+  );
 }
 
-function statCell(label: string, value: string, tone = 'text-amber-200'): string {
-  return `
-    <div class="bg-slate-950/70 rounded-none px-2 py-1.5 border border-amber-500/15">
-      <div class="text-[10px] text-slate-400">${label}</div>
-      <div class="text-sm font-bold ${tone}">${value}</div>
-    </div>
-  `;
+function statCell(label: string, value: string, tone = 'text-amber-200'): HTMLElement {
+  return h(
+    'div',
+    'bg-slate-950/70 rounded-none px-2 py-1.5 border border-amber-500/15',
+    h('div', 'text-[10px] text-slate-400', label),
+    h('div', `text-sm font-bold ${tone}`, value),
+  );
 }
 
 export function renderBuildPanel(world: World): void {
@@ -116,112 +176,153 @@ export function renderBuildPanel(world: World): void {
   const secs = String(Math.floor(world.time % 60)).padStart(2, '0');
 
   const maxGene = Math.max(1, ...Object.values(player.geneCounts));
-  const geneRows = Object.values(GENE_TAGS)
-    .map((gt) => {
-      const val = player.geneCounts[gt.id] || 0;
-      const w = Math.round((val / maxGene) * 100);
-      return `
-        <div class="flex items-center gap-2">
-          <span class="badge-nowrap text-[11px] font-bold w-10 shrink-0" style="color:${gt.color}">${gt.name}</span>
-          <div class="flex-1 h-2.5 bg-slate-950 rounded-none overflow-hidden border border-slate-700/40">
-            <div class="h-full rounded-none" style="width:${w}%;background:${gt.color}"></div>
-          </div>
-          <span class="badge-nowrap text-[11px] font-mono font-bold text-slate-300 w-7 text-right shrink-0">${val}</span>
-        </div>
-      `;
-    })
-    .join('');
+  const geneRows = Object.values(GENE_TAGS).map((gt) => {
+    const val = player.geneCounts[gt.id] || 0;
+    const w = Math.round((val / maxGene) * 100);
+    return h(
+      'div',
+      'flex items-center gap-2',
+      h(
+        'span',
+        {
+          className: 'badge-nowrap text-[11px] font-bold w-10 shrink-0',
+          style: { color: gt.color },
+        },
+        gt.name,
+      ),
+      h(
+        'div',
+        'flex-1 h-2.5 bg-slate-950 rounded-none overflow-hidden border border-slate-700/40',
+        h('div', {
+          className: 'h-full rounded-none',
+          style: { width: `${w}%`, background: gt.color },
+        }),
+      ),
+      h(
+        'span',
+        'badge-nowrap text-[11px] font-mono font-bold text-slate-300 w-7 text-right shrink-0',
+        val,
+      ),
+    );
+  });
 
-  const html = `
-    <div class="space-y-5">
+  const root = h(
+    'div',
+    'space-y-5',
+    // 当前真身 / 本局统计 / 派生属性
+    h(
+      'div',
+      'grid grid-cols-1 lg:grid-cols-12 gap-4',
+      h(
+        'div',
+        'lg:col-span-4 bg-slate-900/90 border border-amber-500/30 rounded-none p-4 flex gap-4',
+        h('canvas', {
+          id: 'buildFormPreview',
+          width: 120,
+          height: 120,
+          className: 'w-28 h-28 rounded-none bg-slate-950 border border-amber-500/20 shrink-0',
+        }),
+        h(
+          'div',
+          'min-w-0 flex-1',
+          h('div', 'text-[11px] text-amber-400/80', form.title),
+          h('div', 'text-xl font-calligraphy text-amber-200 mb-1', form.name),
+          h('div', 'flex gap-1 flex-wrap mb-1.5', ...tagBadgeEls(form.tags)),
+          h(
+            'div',
+            'text-[11px] text-slate-300 leading-snug',
+            h('b', 'text-emerald-300', form.skillName),
+            `：${form.skillDesc}`,
+          ),
+        ),
+      ),
+      h(
+        'div',
+        'lg:col-span-3 bg-slate-900/90 border border-amber-500/30 rounded-none p-4',
+        h('div', 'text-xs font-bold text-amber-400 mb-2', '📊 本局统计'),
+        h(
+          'div',
+          'grid grid-cols-2 gap-1.5',
+          statCell('阶级', `${player.stage} 阶`),
+          statCell('等级', `Lv.${player.level}`, 'text-emerald-300'),
+          statCell('存活', `${mins}:${secs}`, 'text-amber-100'),
+          statCell('吞噬', `${world.kills}`, 'text-rose-300'),
+          statCell('已觉醒超武', `${s.awakenedCount} / 12`, 'text-yellow-300'),
+          statCell('可觉醒', `${s.readyCount}`, 'text-emerald-300'),
+        ),
+      ),
+      h(
+        'div',
+        'lg:col-span-5 bg-slate-900/90 border border-amber-500/30 rounded-none p-4',
+        h('div', 'text-xs font-bold text-amber-400 mb-2', '⚡ 派生属性（来自被动基因与器官）'),
+        h(
+          'div',
+          'grid grid-cols-3 sm:grid-cols-4 gap-1.5',
+          statCell('气血上限', `${player.maxHp}`, 'text-rose-300'),
+          statCell('攻击倍率', `×${player.dmgMult.toFixed(2)}`, 'text-amber-300'),
+          statCell('护甲', `${player.armor}`, 'text-cyan-300'),
+          statCell('移速', `${player.speed.toFixed(1)}`, 'text-emerald-300'),
+          statCell('暴击率', pct(d.critChance), 'text-yellow-300'),
+          statCell('冷却缩减', pct(d.cdrReduction), 'text-teal-300'),
+          statCell('技能范围', `×${d.areaMult.toFixed(2)}`, 'text-orange-300'),
+          statCell('每秒回血', d.regenPerSec > 0 ? `${d.regenPerSec}/s` : '—', 'text-rose-300'),
+          statCell('生命汲取', d.lifestealChance > 0 ? `${pct(d.lifestealChance)} +${d.lifestealAmount}` : '—', 'text-rose-300'),
+          statCell('吞噬引力', `${Math.round(d.pullRange)}`, 'text-purple-300'),
+          statCell('经验加成', `+${pct(d.expBonusPct)}`, 'text-emerald-300'),
+          statCell('弹射穿透', `+${d.pierceBonus}`, 'text-sky-300'),
+          statCell('气血加成', `+${pct(d.hpBonusPct)}`, 'text-rose-300'),
+          statCell('攻击加成', `+${pct(d.dmgBonusPct)}`, 'text-amber-300'),
+          statCell('移速加成', `+${pct(d.speedBonusPct)}`, 'text-emerald-300'),
+          statCell('体型加成', `+${pct(d.radiusBonusPct)}`, 'text-slate-300'),
+        ),
+      ),
+    ),
+    // 九大基因亲和度
+    h(
+      'div',
+      'bg-slate-900/90 border border-amber-500/25 rounded-none p-4',
+      h(
+        'div',
+        'flex items-center justify-between mb-3',
+        h('div', 'text-xs font-bold text-amber-400', '🧬 九大基因亲和度（决定下次进化 9 选 3 的匹配权重）'),
+        h('div', 'text-[11px] text-slate-400', `总权重 ${s.geneTotal}`),
+      ),
+      h('div', 'grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-2', ...geneRows),
+    ),
+    // 攻击器官
+    h(
+      'div',
+      null,
+      h(
+        'div',
+        'flex items-center justify-between mb-3',
+        h(
+          'h3',
+          'text-lg font-bold text-amber-300 border-l-4 border-amber-400 pl-3',
+          `⚔️ 攻击器官（${s.ownedOrganCount} / 6）`,
+        ),
+        h('span', 'text-[11px] text-slate-400', '器官满级 Lv.5 + 配对被动 → 可觉醒超武共鸣'),
+      ),
+      h('div', 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3', ...s.organs.map(organCard)),
+    ),
+    // 突变基因
+    h(
+      'div',
+      null,
+      h(
+        'div',
+        'flex items-center justify-between mb-3',
+        h(
+          'h3',
+          'text-lg font-bold text-cyan-300 border-l-4 border-cyan-400 pl-3',
+          `🧪 突变基因（${s.ownedPassiveCount} / 6）`,
+        ),
+        h('span', 'text-[11px] text-slate-400', '每个器官都有唯一配对被动，二者齐备即可觉醒'),
+      ),
+      h('div', 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3', ...s.passives.map(passiveCard)),
+    ),
+  );
 
-      <!-- 当前真身 / 本局统计 / 派生属性 -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-4 bg-slate-900/90 border border-amber-500/30 rounded-none p-4 flex gap-4">
-          <canvas id="buildFormPreview" width="120" height="120" class="w-28 h-28 rounded-none bg-slate-950 border border-amber-500/20 shrink-0"></canvas>
-          <div class="min-w-0 flex-1">
-            <div class="text-[11px] text-amber-400/80">${form.title}</div>
-            <div class="text-xl font-calligraphy text-amber-200 mb-1">${form.name}</div>
-            <div class="flex gap-1 flex-wrap mb-1.5">${tagBadges(form.tags)}</div>
-            <div class="text-[11px] text-slate-300 leading-snug">
-              <b class="text-emerald-300">${form.skillName}</b>：${form.skillDesc}
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-3 bg-slate-900/90 border border-amber-500/30 rounded-none p-4">
-          <div class="text-xs font-bold text-amber-400 mb-2">📊 本局统计</div>
-          <div class="grid grid-cols-2 gap-1.5">
-            ${statCell('阶级', `${player.stage} 阶`)}
-            ${statCell('等级', `Lv.${player.level}`, 'text-emerald-300')}
-            ${statCell('存活', `${mins}:${secs}`, 'text-amber-100')}
-            ${statCell('吞噬', `${world.kills}`, 'text-rose-300')}
-            ${statCell('已觉醒超武', `${s.awakenedCount} / 12`, 'text-yellow-300')}
-            ${statCell('可觉醒', `${s.readyCount}`, 'text-emerald-300')}
-          </div>
-        </div>
-
-        <div class="lg:col-span-5 bg-slate-900/90 border border-amber-500/30 rounded-none p-4">
-          <div class="text-xs font-bold text-amber-400 mb-2">⚡ 派生属性（来自被动基因与器官）</div>
-          <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-            ${statCell('气血上限', `${player.maxHp}`, 'text-rose-300')}
-            ${statCell('攻击倍率', `×${player.dmgMult.toFixed(2)}`, 'text-amber-300')}
-            ${statCell('护甲', `${player.armor}`, 'text-cyan-300')}
-            ${statCell('移速', `${player.speed.toFixed(1)}`, 'text-emerald-300')}
-            ${statCell('暴击率', pct(d.critChance), 'text-yellow-300')}
-            ${statCell('冷却缩减', pct(d.cdrReduction), 'text-teal-300')}
-            ${statCell('技能范围', `×${d.areaMult.toFixed(2)}`, 'text-orange-300')}
-            ${statCell('每秒回血', d.regenPerSec > 0 ? `${d.regenPerSec}/s` : '—', 'text-rose-300')}
-            ${statCell('生命汲取', d.lifestealChance > 0 ? `${pct(d.lifestealChance)} +${d.lifestealAmount}` : '—', 'text-rose-300')}
-            ${statCell('吞噬引力', `${Math.round(d.pullRange)}`, 'text-purple-300')}
-            ${statCell('经验加成', `+${pct(d.expBonusPct)}`, 'text-emerald-300')}
-            ${statCell('弹射穿透', `+${d.pierceBonus}`, 'text-sky-300')}
-            ${statCell('气血加成', `+${pct(d.hpBonusPct)}`, 'text-rose-300')}
-            ${statCell('攻击加成', `+${pct(d.dmgBonusPct)}`, 'text-amber-300')}
-            ${statCell('移速加成', `+${pct(d.speedBonusPct)}`, 'text-emerald-300')}
-            ${statCell('体型加成', `+${pct(d.radiusBonusPct)}`, 'text-slate-300')}
-          </div>
-        </div>
-      </div>
-
-      <!-- 九大基因亲和度 -->
-      <div class="bg-slate-900/90 border border-amber-500/25 rounded-none p-4">
-        <div class="flex items-center justify-between mb-3">
-          <div class="text-xs font-bold text-amber-400">🧬 九大基因亲和度（决定下次进化 9 选 3 的匹配权重）</div>
-          <div class="text-[11px] text-slate-400">总权重 ${s.geneTotal}</div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-x-5 gap-y-2">${geneRows}</div>
-      </div>
-
-      <!-- 攻击器官 -->
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-lg font-bold text-amber-300 border-l-4 border-amber-400 pl-3">
-            ⚔️ 攻击器官（${s.ownedOrganCount} / 6）
-          </h3>
-          <span class="text-[11px] text-slate-400">器官满级 Lv.5 + 配对被动 → 可觉醒超武共鸣</span>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          ${s.organs.map(organCard).join('')}
-        </div>
-      </div>
-
-      <!-- 突变基因 -->
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-lg font-bold text-cyan-300 border-l-4 border-cyan-400 pl-3">
-            🧪 突变基因（${s.ownedPassiveCount} / 6）
-          </h3>
-          <span class="text-[11px] text-slate-400">每个器官都有唯一配对被动，二者齐备即可觉醒</span>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          ${s.passives.map(passiveCard).join('')}
-        </div>
-      </div>
-
-    </div>
-  `;
-
-  host.innerHTML = html;
+  clearAndAppend(host, root);
   drawBuildFormPreview(form);
 }

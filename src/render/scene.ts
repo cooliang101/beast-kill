@@ -166,6 +166,8 @@ class TextPool {
 
 export class GameScene {
   reducedMotion = false;
+  private host!: HTMLElement;
+  private resizeObserver: ResizeObserver | null = null;
   private app!: Application;
   private textures!: BakedTextures;
   private mapFeatures: MapFeature[] = createMapFeatures();
@@ -211,6 +213,7 @@ export class GameScene {
   }
 
   async init(host: HTMLElement): Promise<void> {
+    this.host = host;
     this.app = new Application();
     await this.app.init({
       background: '#06060f',
@@ -218,7 +221,11 @@ export class GameScene {
       preference: 'webgl',
       resolution: 1,
       autoDensity: true,
-      resizeTo: window,
+      resizeTo: host,
+      accessibilityOptions: {
+        enabledByDefault: false,
+        activateOnTab: false,
+      },
     });
     host.appendChild(this.app.canvas);
 
@@ -272,18 +279,37 @@ export class GameScene {
 
     // 玩家（艺术像素分辨率小 Canvas → 纹理，每帧重绘上传）
     this.playerCanvas = document.createElement('canvas');
+    this.playerCanvas.width = 1;
+    this.playerCanvas.height = 1;
     this.playerCtx = this.playerCanvas.getContext('2d')!;
     this.playerSource = new CanvasSource({ resource: this.playerCanvas });
     this.playerSource.scaleMode = 'nearest';
-    this.playerSprite = new Sprite(new Texture({ source: this.playerSource }));
+    this.playerSprite = new Sprite(new Texture({ source: this.playerSource, dynamic: true }));
     this.playerSprite.anchor.set(0.5);
+    this.playerSprite.visible = false;
     enemyLayer.addChild(this.playerSprite);
 
     this.joystickGfx = new Graphics();
     this.app.stage.addChild(this.joystickGfx);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.syncViewportSize());
+      this.resizeObserver.observe(host);
+    }
+    this.syncViewportSize();
+  }
+
+  syncViewportSize(): void {
+    if (!this.app?.renderer || !this.host) return;
+    const cw = Math.max(1, Math.round(this.host.clientWidth || window.innerWidth));
+    const ch = Math.max(1, Math.round(this.host.clientHeight || window.innerHeight));
+    if (this.app.renderer.width !== cw || this.app.renderer.height !== ch) {
+      this.app.renderer.resize(cw, ch);
+    }
   }
 
   render(world: World, state: GameState, input: Input): void {
+    this.syncViewportSize();
     const renderer = this.app.renderer;
     world.view.w = renderer.width;
     world.view.h = renderer.height;
@@ -577,6 +603,7 @@ export class GameScene {
   private renderPlayer(world: World): void {
     const player = world.player;
     const rT = texelRadius(player.radius);
+    this.playerSprite.visible = true;
 
     // 尺寸/艺术分辨率变化时重建画布（只在升阶/体型变化时发生）
     if (rT !== this.playerTexelR) {
@@ -585,8 +612,8 @@ export class GameScene {
       this.playerCanvas.width = size;
       this.playerCanvas.height = size;
       this.playerSource.resize(size, size, 1);
-      this.playerSprite.scale.set(player.radius / rT);
     }
+    this.playerSprite.scale.set(player.radius / rT);
 
     const ctx = this.playerCtx;
     const c = this.playerCanvas.width / 2;
@@ -825,6 +852,8 @@ export class GameScene {
   }
 
   dispose(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     try {
       this.app?.destroy(true, { children: true });
     } catch {

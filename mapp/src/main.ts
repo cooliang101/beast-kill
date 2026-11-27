@@ -11,19 +11,19 @@ import { loadMappFonts, type FontManifestEntry } from './fonts';
 import messages from '../strings.json';
 import fontEntries from '../../src/assets/fonts-manifest.json';
 
-function showFatalError(err: unknown): void {
-  console.error('微应用初始化失败', err);
+function showFatalError(err: unknown, prefix = '游戏初始化失败'): void {
+  console.error(prefix, err);
   if (document.body.querySelector('[data-fatal]')) return;
   const panel = document.createElement('div');
   panel.dataset.fatal = '1';
   panel.className =
     'fixed left-1/2 top-4 -translate-x-1/2 z-[9999] max-w-[90vw] px-4 py-3 border-2 border-rose-500 bg-rose-950/95 text-rose-100 text-sm whitespace-pre-wrap';
-  panel.textContent = `游戏初始化失败：${err instanceof Error ? err.message : String(err)}`;
+  panel.textContent = `${prefix}：${err instanceof Error ? err.message : String(err)}`;
   document.body.appendChild(panel);
 }
 
 window.addEventListener('error', (e) => {
-  showFatalError(e.error ?? e.message);
+  showFatalError(e.error ?? e.message, '运行期错误');
 });
 
 const gameRoot = document.getElementById('game-root');
@@ -102,6 +102,7 @@ const host = createMappHost(sdk, messages, {
     document.documentElement.style.colorScheme = theme.mode;
     hostReducedMotion = theme.reducedMotion;
     updateReducedMotion(hostReducedMotion || Boolean(motionQuery?.matches));
+    game.resize();
   },
   onAudioPermission(granted) {
     sfx.setEnabled(granted);
@@ -116,6 +117,7 @@ const host = createMappHost(sdk, messages, {
     if (btnStartFs) btnStartFs.textContent = label;
     if (btnHudFs) btnHudFs.textContent = label;
     if (btnPauseFs) btnPauseFs.textContent = label;
+    game.resize();
   },
 });
 

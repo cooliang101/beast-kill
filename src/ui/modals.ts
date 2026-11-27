@@ -7,9 +7,10 @@ import { ALL_FORMS } from '../config/forms';
 import { ACTIVE_ORGANS } from '../config/organs';
 import { PASSIVE_GENES } from '../config/passives';
 import { sfx } from '../audio/sfx';
-import { getOrganSvg } from './icons';
+import { clearAndAppend, h } from './dom';
+import { createOrganSvg } from './icons';
 import { renderBuildPanel } from './buildPanel';
-import { drawCodexPreviews, drawEndPreview, drawEvolutionPreviews } from './previews';
+import { drawCodexPreviews, drawEvolutionPreviews } from './previews';
 import { generateUpgradeChoices, matchTop3FormsForStage } from '../progression/choices';
 import type { UpgradeChoice } from '../progression/choices';
 import { handleLevelUp } from '../progression/leveling';
@@ -42,24 +43,30 @@ function on(id: string, handler: () => void): void {
 export function openUpgradeModal(game: Game): void {
   game.setState('PAUSED');
   const world = game.world;
-  const player = world.player;
   const modal = byId('upgradeModal');
   const container = byId('upgradeCardsContainer');
-  container.innerHTML = '';
+  container.replaceChildren();
 
   const choices = generateUpgradeChoices(world);
   choices.forEach((item) => {
     const isSynergy = item.type === 'synergy';
     const def = item.def;
-    const card = document.createElement('div');
-    card.className = `evo-card rounded-none p-5 flex flex-col justify-between cursor-pointer ${isSynergy ? 'synergy-card' : ''}`;
 
-    const tagBadges = (def.tags || [])
-      .map((t) => {
-        const gt = GENE_TAGS[t];
-        return `<span class="badge-nowrap px-2.5 py-0.5 rounded-none text-xs font-bold" style="background:${gt.bg};color:${gt.color};border:1px solid ${gt.color}66">[${gt.name}] 基因</span>`;
-      })
-      .join('');
+    const tagBadges = (def.tags || []).map((t) => {
+      const gt = GENE_TAGS[t];
+      return h(
+        'span',
+        {
+          className: 'badge-nowrap px-2.5 py-0.5 rounded-none text-xs font-bold',
+          style: {
+            background: gt.bg,
+            color: gt.color,
+            border: `1px solid ${gt.color}66`,
+          },
+        },
+        `[${gt.name}] 基因`,
+      );
+    });
 
     const typeLabel = isSynergy
       ? '🔥 超武共鸣'
@@ -69,36 +76,55 @@ export function openUpgradeModal(game: Game): void {
           ? `突变基因 · Lv.${item.nextLv}`
           : '太古精血';
 
-    card.innerHTML = `
-      <div>
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-          <span class="badge-nowrap text-xs font-bold px-2.5 py-1 rounded-none ${isSynergy ? 'bg-amber-400 text-slate-950' : item.type === 'active' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'}">
-            ${typeLabel}
-          </span>
-          <div class="flex items-center gap-1.5 flex-wrap">${tagBadges}</div>
-        </div>
-        <div class="flex items-center gap-3.5 mb-3">
-          <div class="w-14 h-14 rounded-none bg-slate-950 border border-amber-500/40 p-2.5 shrink-0 shadow-inner">
-            ${getOrganSvg(def.id, def.color)}
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-xl font-bold truncate ${isSynergy ? 'text-amber-300' : 'text-amber-100'}">${isSynergy ? (def as { synergyName: string }).synergyName : def.name}</h3>
-            ${isSynergy ? `<div class="text-[11px] text-amber-300/90 mt-0.5">由【${def.name} Lv.5】共鸣觉醒</div>` : ''}
-          </div>
-        </div>
-        <p class="text-xs md:text-sm text-slate-300 leading-relaxed">${isSynergy ? (def as { synergyDesc: string }).synergyDesc : def.desc}</p>
-      </div>
-      <div class="mt-4 pt-2.5 border-t border-amber-500/20 text-center text-xs font-bold text-amber-300">
-        点击吞噬融合 ➔
-      </div>
-    `;
+    const typeBadgeCls = isSynergy
+      ? 'bg-amber-400 text-slate-950'
+      : item.type === 'active'
+        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+        : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
 
-    card.onclick = () => {
-      applyUpgradeChoice(game, item);
-      recalculateStatsAndGenes(world);
-      modal.classList.add('hidden');
-      game.setState('PLAYING');
-    };
+    const title = isSynergy ? (def as { synergyName: string }).synergyName : def.name;
+    const desc = isSynergy ? (def as { synergyDesc: string }).synergyDesc : def.desc;
+
+    const card = h(
+      'div',
+      {
+        className: `evo-card rounded-none p-5 flex flex-col justify-between cursor-pointer ${isSynergy ? 'synergy-card' : ''}`,
+        onClick: () => {
+          applyUpgradeChoice(game, item);
+          recalculateStatsAndGenes(world);
+          modal.classList.add('hidden');
+          game.setState('PLAYING');
+        },
+      },
+      h(
+        'div',
+        null,
+        h(
+          'div',
+          'flex flex-wrap items-center justify-between gap-2 mb-3.5',
+          h('span', `badge-nowrap text-xs font-bold px-2.5 py-1 rounded-none ${typeBadgeCls}`, typeLabel),
+          h('div', 'flex items-center gap-1.5 flex-wrap', ...tagBadges),
+        ),
+        h(
+          'div',
+          'flex items-center gap-3.5 mb-3',
+          h(
+            'div',
+            'w-14 h-14 rounded-none bg-slate-950 border border-amber-500/40 p-2.5 shrink-0 shadow-inner',
+            createOrganSvg(def.id, def.color),
+          ),
+          h(
+            'div',
+            'min-w-0',
+            h('h3', `text-xl font-bold truncate ${isSynergy ? 'text-amber-300' : 'text-amber-100'}`, title),
+            isSynergy ? h('div', 'text-[11px] text-amber-300/90 mt-0.5', `由【${def.name} Lv.5】共鸣觉醒`) : null,
+          ),
+        ),
+        h('p', 'text-xs md:text-sm text-slate-300 leading-relaxed', desc),
+      ),
+      h('div', 'mt-4 pt-2.5 border-t border-amber-500/20 text-center text-xs font-bold text-amber-300', '点击吞噬融合 ➔'),
+    );
+
     container.appendChild(card);
   });
 
@@ -132,7 +158,7 @@ export function openEvolutionModal(game: Game, targetStage: number): void {
   const world = game.world;
   const modal = byId('evolutionModal');
   const container = byId('evoCardsContainer');
-  container.innerHTML = '';
+  container.replaceChildren();
 
   const stageNames: Record<number, string> = {
     2: '二阶荒古凶兽 · 血脉觉醒',
@@ -147,56 +173,82 @@ export function openEvolutionModal(game: Game, targetStage: number): void {
 
   matched3.forEach((entry, idx) => {
     const f = entry.form;
-    const card = document.createElement('div');
-    card.className = 'evo-card rounded-none p-5 flex flex-col justify-between cursor-pointer border-2 border-amber-500/40';
+    const tagBadges = f.tags.map((t) => {
+      const gt = GENE_TAGS[t];
+      return h(
+        'span',
+        {
+          className: 'badge-nowrap px-2 py-0.5 rounded-none text-xs font-bold',
+          style: {
+            background: gt.bg,
+            color: gt.color,
+            border: `1px solid ${gt.color}66`,
+          },
+        },
+        `[${gt.name}]`,
+      );
+    });
 
-    const tagBadges = f.tags
-      .map((t) => {
-        const gt = GENE_TAGS[t];
-        return `<span class="badge-nowrap px-2 py-0.5 rounded-none text-xs font-bold" style="background:${gt.bg};color:${gt.color};border:1px solid ${gt.color}66">[${gt.name}]</span>`;
-      })
-      .join('');
-
-    card.innerHTML = `
-      <div>
-        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2.5">
-          <span class="badge-nowrap text-xs font-bold px-2.5 py-0.5 rounded-none bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-            基因契合度 ${entry.matchPct}%
-          </span>
-          <div class="flex gap-1 flex-wrap">${tagBadges}</div>
-        </div>
-        <div class="w-full h-36 rounded-none bg-slate-950/90 border border-amber-500/30 mb-3 flex items-center justify-center relative overflow-hidden">
-          <canvas id="evoPreviewCanvas_${idx}" style="width:132px;height:132px"></canvas>
-        </div>
-        <div class="text-xs text-amber-400/80 font-bold">${f.title}</div>
-        <h3 class="text-2xl font-calligraphy text-amber-200 mb-2">${f.name}</h3>
-        <div class="bg-slate-900/90 rounded-none p-2.5 border border-amber-500/20 mb-3 text-xs">
-          <div class="text-amber-300 font-bold mb-0.5">✨ 本命神通：【${f.skillName}】</div>
-          <div class="text-slate-300 leading-relaxed">${f.skillDesc}</div>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5 text-[11px] text-center">
-          <div class="badge-nowrap bg-slate-900/70 py-1 rounded-none border border-rose-500/20 text-rose-300">气血 ${f.stats.hp}</div>
-          <div class="badge-nowrap bg-slate-900/70 py-1 rounded-none border border-amber-500/20 text-amber-300">战力 ×${f.stats.dmgMult}</div>
-          <div class="badge-nowrap bg-slate-900/70 py-1 rounded-none border border-cyan-500/20 text-cyan-300">护甲 ${f.stats.armor}</div>
-        </div>
-      </div>
-      <button class="mt-4 w-full py-2.5 rounded-none btn-gold text-slate-950 font-black text-sm tracking-wider cursor-pointer">
-        🔥 蜕变进化为【${f.name}】
-      </button>
-    `;
-
-    card.onclick = () => {
-      const player = world.player;
-      player.stage = targetStage;
-      player.form = f;
-      recordFormUse(game.meta, f.id); // 图鉴点亮：形态选用记录
-      recalculateStatsAndGenes(world);
-      player.hp = player.maxHp;
-      world.shake = 12;
-      sfx.playEvolution();
-      modal.classList.add('hidden');
-      game.setState('PLAYING');
-    };
+    const card = h(
+      'div',
+      {
+        className: 'evo-card rounded-none p-5 flex flex-col justify-between cursor-pointer border-2 border-amber-500/40',
+        onClick: () => {
+          const player = world.player;
+          player.stage = targetStage;
+          player.form = f;
+          recordFormUse(game.meta, f.id); // 图鉴点亮：形态选用记录
+          recalculateStatsAndGenes(world);
+          player.hp = player.maxHp;
+          world.shake = 12;
+          sfx.playEvolution();
+          modal.classList.add('hidden');
+          game.setState('PLAYING');
+        },
+      },
+      h(
+        'div',
+        null,
+        h(
+          'div',
+          'flex flex-wrap items-center justify-between gap-1.5 mb-2.5',
+          h(
+            'span',
+            'badge-nowrap text-xs font-bold px-2.5 py-0.5 rounded-none bg-emerald-500/20 text-emerald-300 border border-emerald-400/40',
+            `基因契合度 ${entry.matchPct}%`,
+          ),
+          h('div', 'flex gap-1 flex-wrap', ...tagBadges),
+        ),
+        h(
+          'div',
+          'w-full h-36 rounded-none bg-slate-950/90 border border-amber-500/30 mb-3 flex items-center justify-center relative overflow-hidden',
+          h('canvas', {
+            id: `evoPreviewCanvas_${idx}`,
+            style: { width: '132px', height: '132px' },
+          }),
+        ),
+        h('div', 'text-xs text-amber-400/80 font-bold', f.title),
+        h('h3', 'text-2xl font-calligraphy text-amber-200 mb-2', f.name),
+        h(
+          'div',
+          'bg-slate-900/90 rounded-none p-2.5 border border-amber-500/20 mb-3 text-xs',
+          h('div', 'text-amber-300 font-bold mb-0.5', `✨ 本命神通：【${f.skillName}】`),
+          h('div', 'text-slate-300 leading-relaxed', f.skillDesc),
+        ),
+        h(
+          'div',
+          'grid grid-cols-3 gap-1.5 text-[11px] text-center',
+          h('div', 'badge-nowrap bg-slate-900/70 py-1 rounded-none border border-rose-500/20 text-rose-300', `气血 ${f.stats.hp}`),
+          h('div', 'badge-nowrap bg-slate-900/70 py-1 rounded-none border border-amber-500/20 text-amber-300', `战力 ×${f.stats.dmgMult}`),
+          h('div', 'badge-nowrap bg-slate-900/70 py-1 rounded-none border border-cyan-500/20 text-cyan-300', `护甲 ${f.stats.armor}`),
+        ),
+      ),
+      h(
+        'button',
+        'mt-4 w-full py-2.5 rounded-none btn-gold text-slate-950 font-black text-sm tracking-wider cursor-pointer',
+        `🔥 蜕变进化为【${f.name}】`,
+      ),
+    );
 
     container.appendChild(card);
   });
@@ -315,7 +367,7 @@ export function wirePauseMenu(game: Game): void {
 function renderCodex(game: Game): void {
   const formsContainer = byIdOpt('codexContentForms');
   if (!formsContainer) return;
-  formsContainer.innerHTML = '';
+  formsContainer.replaceChildren();
 
   // 图鉴点亮统计（P2-2）
   const save = game.meta;
@@ -341,37 +393,67 @@ function renderCodex(game: Game): void {
   for (let s = 1; s <= 5; s++) {
     const list = ALL_FORMS[`stage${s}` as keyof typeof ALL_FORMS];
     allForms.push(...list);
-    const section = document.createElement('div');
-    section.innerHTML = `<h3 class="text-lg font-bold text-amber-300 border-l-4 border-amber-400 pl-3 mb-3">${stageTitles[s]}</h3>`;
-    const grid = document.createElement('div');
-    grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
 
-    list.forEach((f) => {
-      const tagsHtml = f.tags
-        .map((t) => `<span class="badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold" style="background:${GENE_TAGS[t].bg};color:${GENE_TAGS[t].color}">[${GENE_TAGS[t].name}]</span>`)
-        .join('');
+    const cards = list.map((f) => {
+      const tagEls = f.tags.map((t) =>
+        h(
+          'span',
+          {
+            className: 'badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold',
+            style: { background: GENE_TAGS[t].bg, color: GENE_TAGS[t].color },
+          },
+          `[${GENE_TAGS[t].name}]`,
+        ),
+      );
       const uses = usedForms[f.id] ?? 0;
       const litBadge = uses > 0
-        ? `<span class="badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">已化身 ×${uses}</span>`
-        : `<span class="badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-slate-800/70 text-slate-500 border border-slate-600/30">未化身</span>`;
-      const card = document.createElement('div');
-      card.className = `bg-slate-900/90 border ${uses > 0 ? 'border-emerald-500/30' : 'border-amber-500/25'} rounded-none p-3 flex items-center gap-3`;
-      card.innerHTML = `
-        <canvas id="codex_cvs_${f.id}" width="92" height="92" class="w-20 h-20 rounded-none bg-slate-950 border border-amber-500/20 shrink-0"></canvas>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-amber-200 text-base truncate">${f.name}</span>
-            <div class="flex gap-1 shrink-0">${litBadge}</div>
-          </div>
-          <div class="text-[11px] text-amber-400/80 mb-1">${f.title}</div>
-          <div class="text-[11px] text-slate-300 leading-snug"><b class="text-emerald-300">${f.skillName}：</b>${f.skillDesc}</div>
-          <div class="flex gap-1 mt-1">${tagsHtml}</div>
-        </div>
-      `;
-      grid.appendChild(card);
+        ? h(
+            'span',
+            'badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40',
+            `已化身 ×${uses}`,
+          )
+        : h(
+            'span',
+            'badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-slate-800/70 text-slate-500 border border-slate-600/30',
+            '未化身',
+          );
+
+      return h(
+        'div',
+        `bg-slate-900/90 border ${uses > 0 ? 'border-emerald-500/30' : 'border-amber-500/25'} rounded-none p-3 flex items-center gap-3`,
+        h('canvas', {
+          id: `codex_cvs_${f.id}`,
+          width: 92,
+          height: 92,
+          className: 'w-20 h-20 rounded-none bg-slate-950 border border-amber-500/20 shrink-0',
+        }),
+        h(
+          'div',
+          'flex-1 min-w-0',
+          h(
+            'div',
+            'flex items-center justify-between gap-1',
+            h('span', 'font-bold text-amber-200 text-base truncate', f.name),
+            h('div', 'flex gap-1 shrink-0', litBadge),
+          ),
+          h('div', 'text-[11px] text-amber-400/80 mb-1', f.title),
+          h(
+            'div',
+            'text-[11px] text-slate-300 leading-snug',
+            h('b', 'text-emerald-300', `${f.skillName}：`),
+            f.skillDesc,
+          ),
+          h('div', 'flex gap-1 mt-1', ...tagEls),
+        ),
+      );
     });
 
-    section.appendChild(grid);
+    const section = h(
+      'div',
+      null,
+      h('h3', 'text-lg font-bold text-amber-300 border-l-4 border-amber-400 pl-3 mb-3', stageTitles[s]),
+      h('div', 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3', ...cards),
+    );
     formsContainer.appendChild(section);
   }
 
@@ -381,32 +463,46 @@ function renderCodex(game: Game): void {
     drawCodexPreviews(allForms);
     return;
   }
-  synGrid.innerHTML = '';
-  ACTIVE_ORGANS.forEach((act) => {
+  const synCards = ACTIVE_ORGANS.map((act) => {
     const pas = PASSIVE_GENES.find((p) => p.id === act.pairPassive);
     const times = awakened[act.id] ?? 0;
     const litBadge = times > 0
-      ? `<span class="badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">已觉醒 ×${times}</span>`
-      : `<span class="badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-slate-800/70 text-slate-500 border border-slate-600/30">未觉醒</span>`;
-    const div = document.createElement('div');
-    div.className = `bg-slate-900/90 border ${times > 0 ? 'border-emerald-500/35' : 'border-amber-500/35'} rounded-none p-4 flex flex-col justify-between`;
-    div.innerHTML = `
-      <div>
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <div class="text-xs font-bold text-amber-400">🔥 基因联动超武配方</div>
-          ${litBadge}
-        </div>
-        <div class="flex items-center gap-2 mb-3 bg-slate-950/90 p-2.5 rounded-none border border-amber-500/20 flex-wrap">
-          <span class="badge-nowrap text-xs font-bold text-amber-200">${act.name} (Lv.5)</span>
-          <span class="text-amber-400 font-bold">+</span>
-          <span class="badge-nowrap text-xs font-bold text-cyan-300">${pas ? pas.name : ''} (Lv.1+)</span>
-        </div>
-        <h4 class="text-lg font-bold text-amber-300 mb-1">➔ 【${act.synergyName}】</h4>
-        <p class="text-xs text-slate-300 leading-relaxed">${act.synergyDesc}</p>
-      </div>
-    `;
-    synGrid.appendChild(div);
+      ? h(
+          'span',
+          'badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40',
+          `已觉醒 ×${times}`,
+        )
+      : h(
+          'span',
+          'badge-nowrap px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-slate-800/70 text-slate-500 border border-slate-600/30',
+          '未觉醒',
+        );
+
+    return h(
+      'div',
+      `bg-slate-900/90 border ${times > 0 ? 'border-emerald-500/35' : 'border-amber-500/35'} rounded-none p-4 flex flex-col justify-between`,
+      h(
+        'div',
+        null,
+        h(
+          'div',
+          'flex items-center justify-between gap-2 mb-2',
+          h('div', 'text-xs font-bold text-amber-400', '🔥 基因联动超武配方'),
+          litBadge,
+        ),
+        h(
+          'div',
+          'flex items-center gap-2 mb-3 bg-slate-950/90 p-2.5 rounded-none border border-amber-500/20 flex-wrap',
+          h('span', 'badge-nowrap text-xs font-bold text-amber-200', `${act.name} (Lv.5)`),
+          h('span', 'text-amber-400 font-bold', '+'),
+          h('span', 'badge-nowrap text-xs font-bold text-cyan-300', `${pas ? pas.name : ''} (Lv.1+)`),
+        ),
+        h('h4', 'text-lg font-bold text-amber-300 mb-1', `➔ 【${act.synergyName}】`),
+        h('p', 'text-xs text-slate-300 leading-relaxed', act.synergyDesc),
+      ),
+    );
   });
+  clearAndAppend(synGrid, ...synCards);
 
   drawCodexPreviews(allForms);
 }

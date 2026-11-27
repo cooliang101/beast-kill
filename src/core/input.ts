@@ -46,18 +46,22 @@ export class Input {
     } catch {
       /* 忽略合成事件等不支持捕获的场景 */
     }
+    const rect = this.canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
     this.pointer.active = true;
-    this.pointer.startX = e.clientX;
-    this.pointer.startY = e.clientY;
-    this.pointer.currX = e.clientX;
-    this.pointer.currY = e.clientY;
+    this.pointer.startX = x;
+    this.pointer.startY = y;
+    this.pointer.currX = x;
+    this.pointer.currY = y;
   };
 
   private onPointerMove = (e: PointerEvent): void => {
     if (!this.pointer.active) return;
     if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
-    this.pointer.currX = e.clientX;
-    this.pointer.currY = e.clientY;
+    const rect = this.canvas.getBoundingClientRect();
+    this.pointer.currX = e.clientX - rect.left;
+    this.pointer.currY = e.clientY - rect.top;
   };
 
   private onPointerUp = (e: PointerEvent): void => {

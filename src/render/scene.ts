@@ -33,7 +33,7 @@ import {
 } from './textures';
 import type { BakedTextures } from './textures';
 import { drawMythicalBeast } from './painter';
-import { texelRadius, TEXEL } from './pixel';
+import { beastTexelRadius, texelRadius, TEXEL } from './pixel';
 import { createMapFeatures } from '../game/world';
 import { AFFIX_COLORS } from '../game/spawn';
 import { getPassiveLevel } from '../progression/genes';
@@ -206,6 +206,9 @@ export class GameScene {
   private playerCtx!: CanvasRenderingContext2D;
   private playerSource!: CanvasSource;
   private playerSprite!: Sprite;
+  private playerShadowGfx!: Graphics;
+  private dashTrailPool!: SpritePool;
+  private dashTrail: Array<{ x: number; y: number; angle: number; alpha: number }> = [];
   private playerTexelR = 0;
 
   /** 供输入系统绑定指针事件 */
@@ -279,6 +282,10 @@ export class GameScene {
     gemLayer.addChild(this.gemLineGfx);
 
     // 玩家（艺术像素分辨率小 Canvas → 纹理，每帧重绘上传）
+    this.playerShadowGfx = new Graphics();
+    enemyLayer.addChild(this.playerShadowGfx);
+    this.dashTrailPool = new SpritePool(enemyLayer);
+
     this.playerCanvas = document.createElement('canvas');
     this.playerCanvas.width = 1;
     this.playerCanvas.height = 1;
@@ -335,6 +342,7 @@ export class GameScene {
     this.zonePool.begin();
     this.gemPool.begin();
     this.enemyPool.begin();
+    this.dashTrailPool.begin();
     this.hpBgPool.begin();
     this.hpFgPool.begin();
     this.bossRingPool.begin();
@@ -367,6 +375,7 @@ export class GameScene {
     this.zonePool.end();
     this.gemPool.end();
     this.enemyPool.end();
+    this.dashTrailPool.end();
     this.hpBgPool.end();
     this.hpFgPool.end();
     this.bossRingPool.end();
@@ -609,18 +618,20 @@ export class GameScene {
 
   private renderPlayer(world: World): void {
     const player = world.player;
-    const rT = texelRadius(player.radius);
+    const rT = beastTexelRadius(player.radius);
+    const scale = player.radius / rT;
     this.playerSprite.visible = true;
 
-    // 尺寸/艺术分辨率变化时重建画布（只在升阶/体型变化时发生）
+    // 尺寸/艺术分辨率变化时重建画布（按比例留足羽翼/九尾/光环边距，绝不裁切）
     if (rT !== this.playerTexelR) {
       this.playerTexelR = rT;
-      const size = rT * 2 + PAD_PLAYER * 2;
+      const pad = Math.ceil(rT * 1.25) + 6;
+      const size = (rT + pad) * 2;
       this.playerCanvas.width = size;
       this.playerCanvas.height = size;
       this.playerSource.resize(size, size, 1);
     }
-    this.playerSprite.scale.set(player.radius / rT);
+    this.playerSprite.scale.set(scale);
 
     const ctx = this.playerCtx;
     const c = this.playerCanvas.width / 2;
@@ -630,6 +641,48 @@ export class GameScene {
 
     this.playerSprite.position.set(Math.round(player.x), Math.round(player.y));
     this.playerSprite.rotation = player.angle;
+
+    // 脚下接地像素投影（增强立体纵深与落点辨识）
+    const shadow = this.playerShadowGfx;
+    shadow.clear();
+    const sRx = player.radius * 0.84;
+    const sRy = player.radius * 0.4;
+    const sCy = player.y + Math.max(4, Math.round(player.radius * 0.28));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const sx = q(player.x + Math.cos(a) * sRx);
+      const sy = q(sCy + Math.sin(a) * sRy);
+      if (i === 0) shadow.moveTo(sx, sy);
+      else shadow.lineTo(sx, sy);
+    }
+    shadow.closePath().fill({ color: 0x020208, alpha: 0.45 });
+
+    // 血脉冲刺残影幻象（减弱动效时跳过）
+    if (this.reducedMotion) {
+      this.dashTrail.length = 0;
+    } else {
+      for (let i = this.dashTrail.length - 1; i >= 0; i--) {
+        this.dashTrail[i].alpha -= 0.1;
+        if (this.dashTrail[i].alpha <= 0) this.dashTrail.splice(i, 1);
+      }
+      if (player.dashTimer > 0) {
+        const last = this.dashTrail[this.dashTrail.length - 1];
+        if (!last || Math.hypot(player.x - last.x, player.y - last.y) >= 10) {
+          this.dashTrail.push({ x: player.x, y: player.y, angle: player.angle, alpha: 0.9 });
+          if (this.dashTrail.length > 4) this.dashTrail.shift();
+        }
+      }
+      for (const ghostPos of this.dashTrail) {
+        const ghost = this.dashTrailPool.acquire();
+        ghost.texture = this.playerSprite.texture;
+        ghost.position.set(Math.round(ghostPos.x), Math.round(ghostPos.y));
+        ghost.rotation = ghostPos.angle;
+        ghost.scale.set(scale);
+        ghost.tint = 0xfde047;
+        ghost.alpha = ghostPos.alpha * 0.48;
+        ghost.blendMode = 'add';
+      }
+    }
 
     // 幻梦毒瘴光环渲染
     const miasmaLv = getPassiveLevel(player, 'miasma');
@@ -881,6 +934,7 @@ export class GameScene {
   dispose(): void {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    this.dashTrail.length = 0;
     try {
       this.app?.destroy(true, { children: true });
     } catch {
@@ -888,6 +942,3 @@ export class GameScene {
     }
   }
 }
-
-/** 玩家画布四周余量（艺术像素），需容纳光环与尾巴外延 */
-const PAD_PLAYER = 10;

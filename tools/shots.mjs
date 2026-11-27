@@ -64,7 +64,11 @@ try {
 
   // 3) 开局 + 跃迁到五阶真身，看进化卡大图
   await page.click('#btnStartGame');
-  await sleep(700);
+  await sleep(400);
+  if (await page.locator('#btnPrepStart').isVisible()) {
+    await page.click('#btnPrepStart');
+    await sleep(600);
+  }
   if (!(await page.locator('#sandboxPanel').isVisible())) { await page.click('#btnSandboxToggle'); await sleep(250); }
   await page.click('#btnCheatNextStage');
   await sleep(900);
@@ -74,23 +78,40 @@ try {
   await page.locator('#evoCardsContainer .evo-card').first().click();
   await sleep(500);
 
-  // 4) 满配超武 + 压测：看攻击特效与大量单位
+  // 4) 满配超武：看攻击特效
   await page.click('#btnCheatUnlockSynergy');
   await sleep(300);
   await page.click('#btnCheatAllSynergy');
   await sleep(1500);
   await page.screenshot({ path: `${OUT}/art-5-combat-fx.png` });
-  await page.click('#btnCheatStress');
-  await sleep(2500);
-  await page.screenshot({ path: `${OUT}/art-6-horde.png` });
 
-  // 5) 暂停菜单 + 本局构筑
-  await page.keyboard.press('Escape');
-  await sleep(500);
+  // 5) 暂停菜单 + 本局构筑（在压测刷屏级经验暴涨前打开暂停与构筑面板）
+  for (let i = 0; i < 6; i++) {
+    if (await page.locator('#pauseModal').isVisible()) break;
+    const card = page.locator('#upgradeCardsContainer .evo-card, #evoCardsContainer .evo-card').first();
+    if ((await card.count()) && (await card.isVisible())) {
+      await card.click();
+      await sleep(80);
+    } else {
+      await page.keyboard.press('Escape');
+      await sleep(250);
+    }
+  }
   await page.screenshot({ path: `${OUT}/art-7-pause.png` });
   await page.click('#btnPauseBuild');
   await sleep(900);
   await page.screenshot({ path: `${OUT}/art-8-build.png` });
+  await page.keyboard.press('Escape');
+  await sleep(250);
+  if (await page.locator('#btnResume').isVisible()) {
+    await page.click('#btnResume');
+    await sleep(250);
+  }
+
+  // 6) 压测：大量单位
+  await page.click('#btnCheatStress');
+  await sleep(1800);
+  await page.screenshot({ path: `${OUT}/art-6-horde.png` });
 
   console.log('截图完成 →', OUT);
 } catch (err) {

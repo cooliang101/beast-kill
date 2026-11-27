@@ -26,9 +26,12 @@ function fitTexelCanvas(cvs: HTMLCanvasElement, worldRadius: number, pad = 6): n
   return size / 2;
 }
 
-/** 封面实时骨骼渲染循环（混沌幼崽 → 烛龙创世） */
-export function startPreviewLoop(isStart: () => boolean): void {
+/** 封面实时骨骼渲染循环（混沌幼崽 → 烛龙创世），返回停止函数 */
+export function startPreviewLoop(isStart: () => boolean): () => void {
+  let rafId = 0;
+  let stopped = false;
   const tick = (): void => {
+    if (stopped) return;
     if (isStart()) {
       const cvs = document.getElementById('heroPreviewCanvas') as HTMLCanvasElement | null;
       if (cvs) {
@@ -53,9 +56,13 @@ export function startPreviewLoop(isStart: () => boolean): void {
         }
       }
     }
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  rafId = requestAnimationFrame(tick);
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(rafId);
+  };
 }
 
 /** 进化弹窗三张候选卡预览 */

@@ -1,0 +1,50 @@
+{
+  "zh_CN": {
+    "connecting": "正在连接社区宿主…",
+    "preview": "本地预览模式 · 未连接社区，存档仅保存在当前页",
+    "connected": "已连接 LINUX DO · 存档按账号与环境隔离",
+    "guest": "访客模式 · 存档保存在本地浏览器，未授权限已跳过",
+    "disconnected": "社区连接不可用（{code}）· 仍可继续游玩",
+    "guestName": "山海旅人（访客）",
+    "trustLevel": "信任等级 Lv.{level}",
+    "fullscreen": "⛶ 全屏",
+    "exitFullscreen": "⛶ 退出全屏",
+    "apiError": "社区能力暂不可用（{code}），不影响正常游玩",
+    "storageUnavailable": "当前浏览器禁止存档写入，本局进度仅保存在内存中",
+    "saveFailed": "存档同步失败（{code}），请勿清理浏览器缓存",
+    "fullscreenCancelled": "已取消全屏切换",
+    "audioMutedHint": "未获得音频权限，已静音运行"
+  },
+  "zh_TW": {
+    "connecting": "正在連線社群宿主…",
+    "preview": "本地預覽模式 · 未連線社群，存檔僅保留在當前頁面",
+    "connected": "已連線 LINUX DO · 存檔依帳號與環境隔離",
+    "guest": "訪客模式 · 存檔保留在本地瀏覽器，未授權限已略過",
+    "disconnected": "社群連線不可用（{code}）· 仍可繼續遊玩",
+    "guestName": "山海旅人（訪客）",
+    "trustLevel": "信任等級 Lv.{level}",
+    "fullscreen": "⛶ 全螢幕",
+    "exitFullscreen": "⛶ 退出全螢幕",
+    "apiError": "社群能力暫不可用（{code}），不影響正常遊玩",
+    "storageUnavailable": "目前瀏覽器禁止寫入存檔，本局進度僅暫存於記憶體",
+    "saveFailed": "存檔同步失敗（{code}）",
+    "fullscreenCancelled": "已取消全螢幕切換",
+    "audioMutedHint": "未獲得音訊權限，已靜音執行"
+  },
+  "en": {
+    "connecting": "Connecting to community host…",
+    "preview": "Local preview · No community SDK; progress stays in memory",
+    "connected": "Connected to LINUX DO · Progress scoped to your account",
+    "guest": "Guest mode · Saved locally in this browser",
+    "disconnected": "Community host unavailable ({code}) · Offline play active",
+    "guestName": "Guest Wanderer",
+    "trustLevel": "Trust Lv.{level}",
+    "fullscreen": "⛶ Fullscreen",
+    "exitFullscreen": "⛶ Exit Fullscreen",
+    "apiError": "Community API unavailable ({code}); gameplay unaffected",
+    "storageUnavailable": "Browser storage unavailable; progress kept in memory",
+    "saveFailed": "Could not sync save ({code})",
+    "fullscreenCancelled": "Fullscreen cancelled",
+    "audioMutedHint": "Audio permission not granted; running muted"
+  }
+}

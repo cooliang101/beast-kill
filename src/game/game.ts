@@ -6,7 +6,7 @@ import { Input } from '../core/input';
 import { createWorld, resetWorld } from './world';
 import { updateWorld } from './update';
 import { recalculateStatsAndGenes } from '../progression/genes';
-import { loadMeta, metaBonuses, settleRun } from '../meta/save';
+import { applyMetaSave, loadMeta, metaBonuses, settleRun } from '../meta/save';
 import type { MetaSave, RunStats } from '../meta/save';
 import { GameScene } from '../render/scene';
 import { Hud } from '../ui/hud';
@@ -36,10 +36,16 @@ function byId(id: string): HTMLElement {
   return el;
 }
 
+export interface GameOptions {
+  initialMeta?: MetaSave;
+  skipFontWait?: boolean;
+  onStateChange?: (state: GameState) => void;
+}
+
 export class Game {
   readonly world: World = createWorld();
   /** 局外存档（精华/解锁/图鉴点亮），由 UI 层直接读写并持久化 */
-  readonly meta: MetaSave = loadMeta();
+  readonly meta: MetaSave;
   private readonly scene = new GameScene();
   private input!: Input;
   private hud!: Hud;
@@ -48,20 +54,35 @@ export class Game {
   /** 每局只结算一次（胜利后继续无尽不再重复入账） */
   private runSettled = false;
   private lastSettlement: { victory: boolean; gained: number; unlockedTier: number | null } | null = null;
+  private stopPreview: (() => void) | null = null;
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null;
+  private onVisibilityChange: (() => void) | null = null;
+
+  constructor(private readonly options: GameOptions = {}) {
+    this.meta = options.initialMeta ?? loadMeta();
+  }
 
   async init(host: HTMLElement): Promise<void> {
     // 字体最多等 3 秒：字体服务异常时不应阻塞整局启动（退化用兜底字形烘焙）
-    await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    if (!this.options.skipFontWait) {
+      await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    }
     await this.scene.init(host);
 
     this.input = new Input(this.scene.canvasElement);
 
     // ESC 最先注册：后面任何接线失败都不该让暂停失效
-    window.addEventListener('keydown', (e) => {
+    this.onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       this.togglePause();
-    });
+    };
+    window.addEventListener('keydown', this.onKeyDown);
+
+    this.onVisibilityChange = () => {
+      if (document.hidden) this.pauseForVisibility();
+    };
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
 
     this.hud = new Hud(this.world);
 
@@ -92,7 +113,7 @@ export class Game {
       },
     );
     this.loop.start();
-    startPreviewLoop(() => this.state === 'START');
+    this.stopPreview = startPreviewLoop(() => this.state === 'START');
   }
 
   getState(): GameState {
@@ -101,7 +122,42 @@ export class Game {
 
   setState(state: GameState): void {
     this.state = state;
-    this.input.enabled = state === 'PLAYING';
+    if (this.input) this.input.enabled = state === 'PLAYING';
+    this.options.onStateChange?.(state);
+  }
+
+  /** 异步读取局外存档后注入（不破坏已持有的 game.meta 引用） */
+  hydrateMeta(loaded: MetaSave): void {
+    applyMetaSave(this.meta, loaded);
+  }
+
+  /** 同步减弱动效设置到渲染场景 */
+  setReducedMotion(enabled: boolean): void {
+    this.scene.reducedMotion = enabled;
+  }
+
+  /** 页面隐藏/切出时自动暂停（仅 PLAYING 时生效） */
+  pauseForVisibility(): void {
+    if (this.state === 'PLAYING') {
+      openPauseMenu(this);
+    }
+  }
+
+  dispose(): void {
+    this.loop?.stop();
+    this.stopPreview?.();
+    this.stopPreview = null;
+    if (this.onKeyDown) {
+      window.removeEventListener('keydown', this.onKeyDown);
+      this.onKeyDown = null;
+    }
+    if (this.onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      this.onVisibilityChange = null;
+    }
+    this.input?.dispose();
+    this.scene.dispose();
+    sfx.dispose();
   }
 
   /** ESC 的统一切换逻辑（升级/进化等强制选择弹窗下不跳过，仅提示） */

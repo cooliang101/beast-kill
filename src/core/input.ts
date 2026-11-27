@@ -5,14 +5,29 @@ export class Input {
   readonly pointer = { active: false, startX: 0, startY: 0, currX: 0, currY: 0 };
   /** 由 Game 在非 PLAYING 状态置 false，屏蔽拖拽 */
   enabled = false;
+  private readonly canvas: HTMLCanvasElement;
+  private activePointerId: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('blur', this.onBlur);
+  }
+
+  dispose(): void {
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    window.removeEventListener('blur', this.onBlur);
+    this.onBlur();
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -25,6 +40,12 @@ export class Input {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (!this.enabled) return;
+    this.activePointerId = e.pointerId;
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* 忽略合成事件等不支持捕获的场景 */
+    }
     this.pointer.active = true;
     this.pointer.startX = e.clientX;
     this.pointer.startY = e.clientY;
@@ -34,17 +55,30 @@ export class Input {
 
   private onPointerMove = (e: PointerEvent): void => {
     if (!this.pointer.active) return;
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
     this.pointer.currX = e.clientX;
     this.pointer.currY = e.clientY;
   };
 
-  private onPointerUp = (): void => {
+  private onPointerUp = (e: PointerEvent): void => {
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+    if (this.activePointerId !== null) {
+      try {
+        if (this.canvas.hasPointerCapture(this.activePointerId)) {
+          this.canvas.releasePointerCapture(this.activePointerId);
+        }
+      } catch {
+        /* ignore */
+      }
+      this.activePointerId = null;
+    }
     this.pointer.active = false;
   };
 
   /** 窗口失焦时清空按键，避免"卡住一直走" */
   private onBlur = (): void => {
     for (const k of Object.keys(this.keys)) this.keys[k] = false;
+    this.activePointerId = null;
     this.pointer.active = false;
   };
 

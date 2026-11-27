@@ -6,7 +6,10 @@
   "description": "山海吞噬录：万兽基因谱 — 网页端高密度单位生存进化游戏",
   "scripts": {
     "dev": "vite",
+    "dev:mapp": "vite --config vite.config.mapp.ts --port 5191",
     "build": "tsc --noEmit && vite build",
+    "build:mapp": "tsc --noEmit && vite build --config vite.config.mapp.ts && node tools/pack-mapp.mjs",
+    "build:mapp:debug": "node -e \"import('node:child_process').then(m => { const r = m.spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build:mapp'], { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, MINI_APP_DEBUG: '1' } }); process.exit(r.status ?? 1); })\"",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

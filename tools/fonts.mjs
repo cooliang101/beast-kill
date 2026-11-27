@@ -9,13 +9,14 @@
 //
 // 用法：node tools/fonts.mjs
 
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fontDir = join(root, 'src', 'assets', 'fonts');
 const cssPath = join(root, 'src', 'assets', 'fonts.css');
+const manifestPath = join(root, 'src', 'assets', 'fonts-manifest.json');
 
 const FAMILIES = [
   { css: "family=Ma+Shan+Zheng", name: 'Ma Shan Zheng' },
@@ -26,16 +27,23 @@ const FAMILIES = [
 
 /** 递归收集源码目录下的文件 */
 function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(ts|html|css)$/.test(p)) out.push(p);
+    else if (/\.(ts|html|css|json)$/.test(p)) out.push(p);
   }
   return out;
 }
 
 function collectChars() {
-  const files = [join(root, 'index.html'), ...walk(join(root, 'src'))];
+  const files = [
+    join(root, 'index.html'),
+    ...walk(join(root, 'src')),
+    ...walk(join(root, 'mapp', 'src')),
+  ];
+  const stringsFile = join(root, 'mapp', 'strings.json');
+  if (existsSync(stringsFile)) files.push(stringsFile);
   const chars = new Set();
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
@@ -95,6 +103,7 @@ function unicodeRange(chars) {
 
 async function buildFamily({ css, name }, chars, chunkSize = 120) {
   const blocks = [];
+  const entries = [];
   let fileIndex = 0;
   for (let i = 0; i < chars.length; i += chunkSize) {
     const chunk = chars.slice(i, i + chunkSize).join('');
@@ -110,6 +119,14 @@ async function buildFamily({ css, name }, chars, chunkSize = 120) {
       writeFileSync(join(fontDir, file), buf);
       // Google 返回的 family 值自带引号，需剥掉后再统一用单引号包裹
       const family = (face.family ?? name).replace(/^['"]+|['"]+$/g, '');
+      const range = unicodeRange([...chunk]);
+      entries.push({
+        family,
+        style: face.style,
+        weight: face.weight,
+        file,
+        unicodeRange: range,
+      });
       blocks.push(
         `@font-face {\n` +
         `  font-family: '${family}';\n` +
@@ -117,12 +134,12 @@ async function buildFamily({ css, name }, chars, chunkSize = 120) {
         `  font-weight: ${face.weight};\n` +
         `  font-display: swap;\n` +
         `  src: url('./fonts/${file}') format('woff2');\n` +
-        `  unicode-range: ${unicodeRange([...chunk])};\n` +
+        `  unicode-range: ${range};\n` +
         `}\n`,
       );
     }
   }
-  return blocks;
+  return { blocks, entries };
 }
 
 // ---------------------------------------------------------------- 主流程
@@ -134,9 +151,11 @@ rmSync(fontDir, { recursive: true, force: true });
 mkdirSync(fontDir, { recursive: true });
 
 const allBlocks = [];
+const allEntries = [];
 for (const fam of FAMILIES) {
-  const blocks = await buildFamily(fam, chars);
+  const { blocks, entries } = await buildFamily(fam, chars);
   allBlocks.push(`/* ${fam.name}（子集，按项目实际用字生成） */\n${blocks.join('')}`);
+  allEntries.push(...entries);
   console.log(`${fam.name}: ${blocks.length} 个分片`);
 }
 
@@ -145,7 +164,9 @@ const header =
   '   新增中文文案后请重新运行 `npm run fonts`，否则新字缺字形。\n' +
   '   字体文件位于 src/assets/fonts/，由 Vite 打包为带哈希的本地资源。 */\n\n';
 writeFileSync(cssPath, header + allBlocks.join('\n'));
+writeFileSync(manifestPath, JSON.stringify(allEntries, null, 2) + '\n');
 
 const total = readdirSync(fontDir).reduce((a, f) => a + statSync(join(fontDir, f)).size, 0);
 console.log(`完成：${readdirSync(fontDir).length} 个 woff2，合计 ${(total / 1024).toFixed(1)} KB`);
 console.log(`CSS: ${relative(root, cssPath)}`);
+console.log(`Manifest: ${relative(root, manifestPath)}`);

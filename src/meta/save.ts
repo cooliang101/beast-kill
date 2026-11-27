@@ -10,7 +10,7 @@ import type { GeneId } from '../config/types';
 import { ACTIVE_ORGANS } from '../config/organs';
 import { GENE_TAGS } from '../config/genes';
 
-const STORAGE_KEY = 'beast-kill.save.v1';
+export const STORAGE_KEY = 'beast-kill.save.v1';
 const SAVE_VERSION = 1;
 
 export interface MetaSave {
@@ -112,6 +112,13 @@ export function defaultSave(): MetaSave {
 
 /** 内存兜底：Node / 隐私模式下 localStorage 不可用时使用 */
 let memoryStore: string | null = null;
+export type PersistHook = (serialized: string) => void;
+let persistHook: PersistHook | null = null;
+
+/** 微应用宿主可接管持久化写入（例如转发到 sdk.localStorage） */
+export function setPersistHook(hook: PersistHook | null): void {
+  persistHook = hook;
+}
 
 function readRaw(): string | null {
   try {
@@ -155,8 +162,7 @@ function normalize(raw: Partial<MetaSave>): MetaSave {
   };
 }
 
-export function loadMeta(): MetaSave {
-  const raw = readRaw();
+export function deserializeMeta(raw: string | null): MetaSave {
   if (!raw) return defaultSave();
   try {
     return normalize(JSON.parse(raw) as Partial<MetaSave>);
@@ -165,8 +171,34 @@ export function loadMeta(): MetaSave {
   }
 }
 
+export function applyMetaSave(target: MetaSave, incoming: MetaSave): void {
+  const normalized = normalize(incoming);
+  target.version = normalized.version;
+  target.essence = normalized.essence;
+  target.totalEarned = normalized.totalEarned;
+  target.bestTime = normalized.bestTime;
+  target.clears = normalized.clears;
+  target.difficulty = normalized.difficulty;
+  target.selectedDifficulty = normalized.selectedDifficulty;
+  target.clearedTiers = [...normalized.clearedTiers];
+  target.unlockedOrgans = [...normalized.unlockedOrgans];
+  target.unlockedBloodlines = [...normalized.unlockedBloodlines];
+  target.nodes = { ...normalized.nodes };
+  target.codexForms = { ...normalized.codexForms };
+  target.codexSynergies = { ...normalized.codexSynergies };
+}
+
+export function loadMeta(): MetaSave {
+  return deserializeMeta(readRaw());
+}
+
 export function persistMeta(save: MetaSave): void {
-  writeRaw(JSON.stringify(save));
+  const serialized = JSON.stringify(save);
+  if (persistHook) {
+    persistHook(serialized);
+    return;
+  }
+  writeRaw(serialized);
 }
 
 /** 仅测试用：清空内存兜底 */

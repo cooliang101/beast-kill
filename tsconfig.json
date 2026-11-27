@@ -13,7 +13,10 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": {
+      "@discourse-mini-app/sdk": ["./mapp/sdk/index.d.ts"]
+    }
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "mapp/src", "tests"]
 }

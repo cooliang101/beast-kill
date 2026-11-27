@@ -165,6 +165,7 @@ class TextPool {
 }
 
 export class GameScene {
+  reducedMotion = false;
   private app!: Application;
   private textures!: BakedTextures;
   private mapFeatures: MapFeature[] = createMapFeatures();
@@ -288,11 +289,16 @@ export class GameScene {
     world.view.h = renderer.height;
     const w = renderer.width;
     const h = renderer.height;
+    if (this.terrain.width !== w || this.terrain.height !== h) {
+      this.terrain.width = w;
+      this.terrain.height = h;
+    }
     const player = world.player;
 
-    // ---- 相机与震屏（震动取整，像素风里不做亚像素抖动） ----
-    const shakeX = world.shake > 0 ? Math.round((Math.random() - 0.5) * world.shake) : 0;
-    const shakeY = world.shake > 0 ? Math.round((Math.random() - 0.5) * world.shake) : 0;
+    // ---- 相机与震屏（震动取整，像素风里不做亚像素抖动；减弱动效时关闭震屏） ----
+    const shakeAmt = this.reducedMotion ? 0 : world.shake;
+    const shakeX = shakeAmt > 0 ? Math.round((Math.random() - 0.5) * shakeAmt) : 0;
+    const shakeY = shakeAmt > 0 ? Math.round((Math.random() - 0.5) * shakeAmt) : 0;
     const camX = Math.round(w / 2 - player.x) + shakeX;
     const camY = Math.round(h / 2 - player.y) + shakeY;
     this.worldLayer.position.set(camX, camY);
@@ -815,6 +821,14 @@ export class GameScene {
       g.stroke({ width: TEXEL, color: 0xf5d061, alpha: 0.35 });
       steppedCirclePath(g, input.pointer.currX, input.pointer.currY, 16, 10);
       g.fill({ color: 0xf5d061, alpha: 0.55 });
+    }
+  }
+
+  dispose(): void {
+    try {
+      this.app?.destroy(true, { children: true });
+    } catch {
+      /* ignore */
     }
   }
 }

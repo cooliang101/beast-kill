@@ -3,6 +3,17 @@
 /* ============================================================================
    全局基础（不放入 @layer：需要保持最强优先级）
    ============================================================================ */
+:root {
+  --mapp-bar-bg: #110d1b;
+  --mapp-bar-border: rgba(212, 175, 55, 0.45);
+  --mapp-bar-text: #fef3c7;
+}
+:root[data-theme-mode="light"] {
+  --mapp-bar-bg: #261e35;
+  --mapp-bar-border: #d97706;
+  --mapp-bar-text: #fef3c7;
+}
+
 * { user-select: none; -webkit-user-select: none; box-sizing: border-box; }
 body, html {
   margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
@@ -18,7 +29,7 @@ canvas { display: block; image-rendering: pixelated; }
   position: fixed;
   inset: 0;
 }
-#game-root canvas { width: 100% !important; height: 100% !important; }
+#game-root canvas { width: 100% !important; height: 100% !important; touch-action: none; }
 
 /* 操作提示浮层 */
 #hintToast { animation: hintPop 0.12s steps(3); }
@@ -28,6 +39,14 @@ canvas { display: block; image-rendering: pixelated; }
 }
 
 @keyframes shineStep { 100% { left: 100%; } }
+
+[data-reduced-motion="true"] .bar-shine::after { animation: none; display: none; }
+[data-reduced-motion="true"] #hintToast { animation: none; }
+[data-reduced-motion="true"] .animate-bounce { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bar-shine::after { animation: none; display: none; }
+  #hintToast { animation: none; }
+}
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: #0a0810; }
@@ -129,5 +148,13 @@ canvas { display: block; image-rendering: pixelated; }
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
+  }
+
+  /* Linux.do 微应用社区栏（必须留在 @layer components 内以免覆盖 .hidden） */
+  .mapp-bar {
+    background-color: var(--mapp-bar-bg);
+    border: 2px solid var(--mapp-bar-border);
+    color: var(--mapp-bar-text);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.06), 0 3px 0 0 #000;
   }
 }

@@ -3,15 +3,38 @@
 
 export class SoundSystem {
   private ctx: AudioContext | null = null;
+  private enabled = true;
   private lastHitTime = 0;
   private lastDevourTime = 0;
 
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) this.dispose();
+  }
+
   init(): void {
+    if (!this.enabled) return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
+      if (AudioCtx) {
+        try {
+          this.ctx = new AudioCtx();
+        } catch {
+          this.ctx = null;
+        }
+      }
     }
-    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
+  dispose(): void {
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx) {
+      void ctx.close().catch(() => {});
+    }
   }
 
   playDevour(): void {

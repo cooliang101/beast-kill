@@ -84,7 +84,7 @@ function renderMetaModal(game: Game): void {
 
   byId('metaEssence').textContent = `💠 ${m.essence.toLocaleString()}`;
   byId('metaSummary').textContent =
-    `累计精华 ${m.totalEarned.toLocaleString()} · 通关 ${m.clears} 次 · 最长存活 ${fmtTime(m.bestTime)} · 当前难度：${difficultyName(m.difficulty)}`;
+    `累计精华 ${m.totalEarned.toLocaleString()} · 通关 ${m.clears} 次 · 最长存活 ${fmtTime(m.bestTime)} · 当前选择难度：${difficultyName(m.selectedDifficulty)}`;
 
   // ---- 难度层级（通关自动解锁；点击切换当前选择，解锁不会自动上调） ----
   const diffCards = BALANCE.difficultyNames.map((name, i) => {
@@ -102,20 +102,20 @@ function renderMetaModal(game: Game): void {
     const tag = selected ? '当前' : cleared ? '已通关' : unlocked ? '可挑战' : `通关「${difficultyName(tier - 1)}」后解锁`;
     const icon = selected ? '▶' : cleared ? '✅' : unlocked ? '⚔️' : '🔒';
     const inner = [
-      h('div', 'font-bold mb-1', `${icon} ${name}${selected ? ' · 当前' : ''}`),
+      h('div', 'font-bold mb-0.5', `${icon} ${name}${selected ? ' · 当前' : ''}`),
       h(
         'div',
         'text-[11px] text-slate-400',
         `敌人强度 ×${BALANCE.difficultyEnemyHpMult[i]} · 精华收益 ×${BALANCE.difficultyEssenceMult[i]}`,
       ),
-      h('div', 'text-[11px] mt-1', tag),
+      h('div', 'text-[11px] mt-0.5', tag),
     ];
 
     if (unlocked) {
       return h(
         'button',
         {
-          className: `text-left rounded-none border ${cls} p-3 cursor-pointer transition`,
+          className: `text-left rounded-none border ${cls} p-2.5 cursor-pointer transition`,
           dataset: { selectDiff: String(tier) },
           onClick: () => {
             if (tier > game.meta.difficulty) return;
@@ -127,26 +127,28 @@ function renderMetaModal(game: Game): void {
         ...inner,
       );
     }
-    return h('div', `rounded-none border ${cls} p-3`, ...inner);
+    return h('div', `rounded-none border ${cls} p-2.5`, ...inner);
   });
 
   // ---- 血脉祝福 ----
   const bloodlineCards = Object.values(GENE_TAGS).map((gt) => {
     const owned = m.unlockedBloodlines.includes(gt.id);
-    const cls = owned
-      ? 'border-purple-400/60 bg-purple-950/50 text-purple-100'
-      : 'border-slate-700/50 bg-slate-900/80 text-slate-300 hover:border-purple-400/50';
     return h(
       'button',
       {
-        className: `rounded-none border ${cls} px-3 py-2 text-sm font-bold cursor-pointer transition`,
+        className: 'rounded-none border px-3 py-2 text-sm font-bold cursor-pointer transition',
         dataset: { buyBloodline: gt.id },
+        style: {
+          background: owned ? gt.bg : 'rgba(15,23,42,0.85)',
+          color: gt.color,
+          borderColor: owned ? gt.color : `${gt.color}55`,
+        },
         onClick: () => buyBloodline(game, gt.id),
       },
       `${gt.name} 血脉`,
       h(
         'span',
-        `block text-[10px] font-normal ${owned ? 'text-purple-300' : 'text-amber-300'}`,
+        `block text-[10px] font-normal ${owned ? 'text-slate-200' : 'text-amber-300'}`,
         owned ? '已解锁 · 开局可选' : `💠 ${BLOODLINE_UNLOCK_COST}`,
       ),
     );
@@ -166,7 +168,7 @@ function renderMetaModal(game: Game): void {
       h(
         'button',
         {
-          className: `rounded-none border ${cls} p-3 flex items-center gap-2.5 text-left cursor-pointer transition`,
+          className: `rounded-none border ${cls} p-2.5 flex items-center gap-2.5 text-left cursor-pointer transition`,
           dataset: { buyOrgan: id },
           onClick: () => buyOrgan(game, id),
         },
@@ -208,7 +210,7 @@ function renderMetaModal(game: Game): void {
         );
     return h(
       'div',
-      'rounded-none border border-slate-700/50 bg-slate-900/90 p-3 flex items-center justify-between gap-3',
+      'rounded-none border border-slate-700/50 bg-slate-900/90 p-2.5 flex items-center justify-between gap-3',
       h(
         'div',
         'min-w-0',
@@ -321,12 +323,42 @@ function renderRunPrep(game: Game, onConfirm: (organId: string, bloodline: GeneI
   const mult = BALANCE.difficultyEssenceMult[Math.min(m.selectedDifficulty, BALANCE.maxDifficulty) - 1];
   clearAndAppend(
     summary,
-    '难度：',
-    h('b', 'text-amber-300', difficultyName(m.selectedDifficulty)),
-    `（精华收益 ×${mult}，可在祭坛切换） · 局外加成已生效（气血/移速/伤害/暴击/护甲节点） · 通关目标：击败 `,
-    h('b', null, BALANCE.victoryBosses),
-    ` 个洪荒霸主 或存活 ${Math.round(BALANCE.victoryTime / 60)} 分钟`,
+    h(
+      'div',
+      'flex flex-wrap items-center justify-center gap-2',
+      h(
+        'span',
+        'badge-nowrap px-2.5 py-1 rounded-none bg-slate-900/90 border border-amber-500/35 text-[11px] text-slate-200',
+        '难度：',
+        h('b', 'text-amber-300', `${difficultyName(m.selectedDifficulty)} · 精华 ×${mult}`),
+      ),
+      h(
+        'span',
+        'badge-nowrap px-2.5 py-1 rounded-none bg-slate-900/90 border border-emerald-500/35 text-[11px] text-slate-200',
+        `通关：击败 ${BALANCE.victoryBosses} 霸主 或存活 ${Math.round(BALANCE.victoryTime / 60)} 分钟`,
+      ),
+      h(
+        'span',
+        'badge-nowrap px-2.5 py-1 rounded-none bg-slate-900/90 border border-purple-400/35 text-[11px] text-purple-200',
+        '局外属性节点已生效',
+      ),
+    ),
   );
+
+  const organsHint = document.getElementById('prepOrgansHint');
+  if (organsHint) {
+    const totalOrgans = 1 + UNLOCKABLE_ORGANS.length;
+    organsHint.textContent = m.unlockedOrgans.length < totalOrgans
+      ? `${m.unlockedOrgans.length}/${totalOrgans}（更多可在吞噬祭坛解锁）`
+      : `${m.unlockedOrgans.length}/${totalOrgans} 已全解锁`;
+  }
+  const bloodHint = document.getElementById('prepBloodlinesHint');
+  if (bloodHint) {
+    const totalBlood = Object.keys(GENE_TAGS).length;
+    bloodHint.textContent = m.unlockedBloodlines.length < totalBlood
+      ? `${m.unlockedBloodlines.length}/${totalBlood}（更多可在吞噬祭坛解锁）`
+      : `${m.unlockedBloodlines.length}/${totalBlood} 已全解锁`;
+  }
 
   const organBtns: HTMLElement[] = [];
   for (const id of m.unlockedOrgans) {

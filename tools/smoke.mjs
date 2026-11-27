@@ -157,7 +157,7 @@ try {
   check('HUD 点击「本局图鉴」→ 弹窗打开', await visible('#codexModal'));
   check('本局构筑页签默认展示', await visible('#codexContentBuild'));
   const organSection = await page.locator('#codexContentBuild h3', { hasText: '攻击器官' }).count();
-  const organCards = await page.locator('#codexContentBuild >> text=配对被动机因').count();
+  const organCards = await page.locator('#codexContentBuild >> text=配对被动基因').count();
   check('构筑面板渲染出器官卡片', organSection === 1 && organCards === 12, `器官卡片=${organCards}`);
   await page.screenshot({ path: `${SHOT_DIR}/04-build.png` });
 

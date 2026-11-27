@@ -2,6 +2,7 @@
 // 刷新策略：结构类（基因徽章/槽位）由 onStatsChanged 事件驱动；
 // 数值类每帧调用但带变更守卫，避免无谓的 DOM 写入。
 
+import { BALANCE } from '../config/balance';
 import { ACTIVE_ORGANS } from '../config/organs';
 import { PASSIVE_GENES } from '../config/passives';
 import { GENE_TAGS } from '../config/genes';
@@ -29,6 +30,7 @@ export class Hud {
   private readonly expText = byId('expText');
   private readonly timerText = byId('hudTimer');
   private readonly killsText = byId('hudKills');
+  private readonly bossesText = document.getElementById('hudBosses');
   private readonly bossWarning = byId('bossWarning');
   private readonly bossNameText = byId('bossNameText');
 
@@ -38,6 +40,7 @@ export class Hud {
   private lastExpText = '';
   private lastTimer = '';
   private lastKills = -1;
+  private lastBosses = -1;
 
   constructor(private readonly world: World) {}
 
@@ -62,7 +65,7 @@ export class Hud {
       return h(
         'span',
         {
-          className: 'badge-nowrap px-1.5 py-0.5 rounded-none text-[11px] font-bold flex items-center gap-0.5',
+          className: `badge-nowrap px-1.5 py-0.5 rounded-none text-[11px] font-bold flex items-center gap-0.5 ${val > 0 ? '' : 'opacity-45'}`,
           style: {
             background: val > 0 ? gt.bg : 'rgba(30,41,59,0.5)',
             color: val > 0 ? gt.color : '#64748b',
@@ -80,7 +83,7 @@ export class Hud {
     );
 
     const activeEls: HTMLElement[] = [];
-    player.organs.forEach((o) => {
+    player.organs.slice(0, BALANCE.maxOrgans).forEach((o) => {
       const def = ACTIVE_ORGANS.find((a) => a.id === o.id);
       if (!def) return;
       activeEls.push(
@@ -99,10 +102,18 @@ export class Hud {
         ),
       );
     });
+    while (activeEls.length < BALANCE.maxOrgans) {
+      activeEls.push(
+        h('div', {
+          className: 'w-8 h-8 rounded-none bg-slate-950/60 border border-amber-500/20',
+          title: '空器官槽位',
+        }),
+      );
+    }
     clearAndAppend(this.activeSlots, ...activeEls);
 
     const passiveEls: HTMLElement[] = [];
-    player.passives.forEach((p) => {
+    player.passives.slice(0, BALANCE.maxPassives).forEach((p) => {
       const def = PASSIVE_GENES.find((g) => g.id === p.id);
       if (!def) return;
       passiveEls.push(
@@ -121,10 +132,18 @@ export class Hud {
         ),
       );
     });
+    while (passiveEls.length < BALANCE.maxPassives) {
+      passiveEls.push(
+        h('div', {
+          className: 'w-8 h-8 rounded-none bg-slate-950/60 border border-cyan-500/20',
+          title: '空基因槽位',
+        }),
+      );
+    }
     clearAndAppend(this.passiveSlots, ...passiveEls);
   }
 
-  /** 数值刷新：气血/经验/计时/击杀（带变更守卫） */
+  /** 数值刷新：气血/经验/计时/击杀/霸主进度（带变更守卫） */
   updateNumbers(): void {
     const player = this.world.player;
 
@@ -146,8 +165,10 @@ export class Hud {
       this.lastExpPct = expRounded;
       this.expBar.style.width = `${expPct}%`;
     }
-    const nextEvoLv = player.level < 5 ? 5 : player.level < 10 ? 10 : player.level < 15 ? 15 : player.level < 20 ? 20 : '已登顶';
-    const expText = `吞噬基因：${player.exp} / ${player.expNext} (下一阶真身蜕变: Lv.${nextEvoLv})`;
+    const nextEvoLv = player.level < 5 ? 5 : player.level < 10 ? 10 : player.level < 15 ? 15 : player.level < 20 ? 20 : null;
+    const expText = nextEvoLv !== null
+      ? `吞噬基因 ${player.exp} / ${player.expNext} · 下阶蜕变 Lv.${nextEvoLv}`
+      : `吞噬基因 ${player.exp} / ${player.expNext} · 已登顶`;
     if (expText !== this.lastExpText) {
       this.lastExpText = expText;
       this.expText.textContent = expText;
@@ -164,6 +185,11 @@ export class Hud {
     if (this.world.kills !== this.lastKills) {
       this.lastKills = this.world.kills;
       this.killsText.textContent = String(this.world.kills);
+    }
+
+    if (this.bossesText && this.world.bossesKilled !== this.lastBosses) {
+      this.lastBosses = this.world.bossesKilled;
+      this.bossesText.textContent = `${this.world.bossesKilled}/${BALANCE.victoryBosses}`;
     }
   }
 

@@ -354,4 +354,24 @@ describe('Linux.do mapp host adapter', () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it('keeps the trial bench hidden by default and gated to import.meta.env.DEV', () => {
+    const htmlMap = import.meta.glob('../src/template.html', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+    const modalsMap = import.meta.glob('../src/ui/modals.ts', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>;
+
+    const template = Object.values(htmlMap)[0] ?? '';
+    const modals = Object.values(modalsMap)[0] ?? '';
+
+    const toggleTag = template.match(/<button\b[^>]*\bid="btnSandboxToggle"[^>]*>/i)?.[0] ?? '';
+    expect(toggleTag).toMatch(/\bclass="[^"]*\bhidden\b[^"]*"/);
+    expect(modals).toMatch(/export function wireSandbox[\s\S]*?if\s*\(\s*!import\.meta\.env\.DEV\s*\)/);
+  });
 });

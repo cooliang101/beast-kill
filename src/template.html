@@ -11,10 +11,10 @@
     </div>
 
     <!-- 吞噬基因经验槽 -->
-    <div class="flex-1 h-5 bg-slate-950/90 rounded-none p-0.5 border border-amber-500/40 shadow-inner relative overflow-hidden">
+    <div class="flex-1 min-w-[200px] h-5 bg-slate-950/90 rounded-none p-0.5 border border-amber-500/40 shadow-inner relative overflow-hidden">
       <div id="expBar" class="h-full bar-exp rounded-none transition-all duration-150 bar-shine w-0"></div>
       <div id="expText" class="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow truncate px-2">
-        吞噬基因：0 / 18 (下一阶进化: Lv.5)
+        吞噬基因 0 / 18 · 下阶蜕变 Lv.5
       </div>
     </div>
 
@@ -28,7 +28,11 @@
         <span class="text-rose-400">💀</span>
         <span id="hudKills" class="font-mono font-bold text-rose-200">0</span>
       </div>
-      <button id="btnSandboxToggle" class="pointer-events-auto badge-nowrap px-2.5 py-1 rounded-none bg-purple-600/30 hover:bg-purple-500/50 border border-purple-400/60 text-purple-200 text-xs font-bold transition cursor-pointer">
+      <div class="flex items-center gap-1 badge-nowrap" title="已击败洪荒霸主">
+        <span class="text-yellow-400">👑</span>
+        <span id="hudBosses" class="font-mono font-bold text-yellow-200">0/4</span>
+      </div>
+      <button id="btnSandboxToggle" class="hidden pointer-events-auto badge-nowrap px-2.5 py-1 rounded-none bg-purple-600/30 hover:bg-purple-500/50 border border-purple-400/60 text-purple-200 text-xs font-bold transition cursor-pointer">
         ✨ 神通试炼台
       </button>
       <button id="btnPause" class="pointer-events-auto badge-nowrap px-2.5 py-1 rounded-none bg-slate-700/50 hover:bg-slate-600/70 border border-slate-400/50 text-slate-100 text-xs font-bold transition cursor-pointer">
@@ -45,15 +49,15 @@
 
   <!-- 第二栏：生命值、9大基因亲和度实时面板 -->
   <div class="w-full max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
-    <div class="myth-panel px-3 py-1.5 rounded-none flex items-center gap-3 min-w-[230px]">
+    <div class="myth-panel px-3 py-1.5 rounded-none flex items-center gap-2.5 w-56 md:w-64">
       <div class="text-xs font-bold text-rose-400 badge-nowrap">气血</div>
-      <div class="w-36 h-3.5 bg-slate-950 rounded-none overflow-hidden border border-rose-500/40 relative">
+      <div class="flex-1 h-4 bg-slate-950 rounded-none overflow-hidden border border-rose-500/40 relative">
         <div id="hpBar" class="h-full bar-hp transition-all duration-150 w-full"></div>
         <span id="hpText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white">130 / 130</span>
       </div>
     </div>
 
-    <div id="geneAffinityBar" class="myth-panel px-3 py-1 rounded-none flex items-center gap-1.5 flex-wrap">
+    <div id="geneAffinityBar" class="myth-panel px-2.5 py-1 rounded-none flex items-center gap-1 flex-wrap">
       <span class="text-[11px] text-amber-300/80 mr-1 font-bold badge-nowrap">基因亲和:</span>
     </div>
   </div>
@@ -75,11 +79,11 @@
 
   <!-- 左下角：当前体内器官与被动基因槽位 -->
   <div class="fixed bottom-3 left-3 flex flex-col gap-1.5 pointer-events-none z-20">
-    <div class="myth-panel p-2 rounded-none flex items-center gap-1.5" id="activeOrgansHud">
+    <div class="myth-panel px-2 py-1.5 rounded-none flex items-center gap-1.5 pointer-events-auto cursor-pointer hover:border-amber-400/70 transition" id="activeOrgansHud" title="点击查看本局构筑">
       <span class="text-[10px] text-amber-300/80 px-1 border-r border-amber-500/30 badge-nowrap">攻击器官</span>
       <div id="activeSlots" class="flex items-center gap-1.5"></div>
     </div>
-    <div class="myth-panel p-2 rounded-none flex items-center gap-1.5" id="passiveGenesHud">
+    <div class="myth-panel px-2 py-1.5 rounded-none flex items-center gap-1.5 pointer-events-auto cursor-pointer hover:border-cyan-400/70 transition" id="passiveGenesHud" title="点击查看本局构筑">
       <span class="text-[10px] text-cyan-300/80 px-1 border-r border-cyan-500/30 badge-nowrap">突变基因</span>
       <div id="passiveSlots" class="flex items-center gap-1.5"></div>
     </div>
@@ -87,13 +91,13 @@
 </div>
 
 <!-- 操作提示浮层 -->
-<div id="hintToast" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden myth-panel px-4 py-2 rounded-none border border-amber-400/60 text-amber-100 text-sm font-bold badge-nowrap"></div>
+<div id="hintToast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden myth-panel px-4 py-2 rounded-none border border-amber-400/60 text-amber-100 text-sm font-bold badge-nowrap max-w-[92vw]"></div>
 
 <!-- 随机事件横幅 -->
-<div id="eventBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden myth-panel px-6 py-2 rounded-none border-2 text-base font-bold badge-nowrap"></div>
+<div id="eventBanner" class="fixed top-28 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden myth-panel px-6 py-2 rounded-none border-2 text-base font-bold badge-nowrap max-w-[92vw] truncate"></div>
 
 <!-- Boss 警告横幅 -->
-<div id="bossWarning" class="fixed top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden">
+<div id="bossWarning" class="fixed top-32 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden max-w-[92vw]">
   <div class="myth-panel px-8 py-3 rounded-none border-2 border-red-500 bg-red-950/90 flex items-center gap-4 animate-bounce">
     <span class="text-3xl">⚠️</span>
     <div>
@@ -105,8 +109,8 @@
 
 <!-- 封面主菜单 -->
 <div id="startModal" class="fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-none p-4">
-  <div class="myth-panel max-w-4xl w-full max-h-[92vh] overflow-y-auto rounded-none p-6 md:p-10 border-2 border-amber-500/50 flex flex-col items-center text-center relative">
-    <div id="mappBar" class="mapp-bar hidden w-full mb-4 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-left text-xs">
+  <div class="myth-panel max-w-4xl w-full max-h-[92vh] overflow-y-auto rounded-none p-5 md:p-7 border-2 border-amber-500/50 flex flex-col items-center text-center relative">
+    <div id="mappBar" class="mapp-bar hidden w-full mb-3 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-left text-xs">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 shrink-0 border border-amber-400/50 bg-slate-950 flex items-center justify-center overflow-hidden">
           <img id="mappAvatarImg" class="w-full h-full object-cover hidden" alt="" />
@@ -124,30 +128,33 @@
         <button id="btnMappFullscreenStart" type="button" class="hidden badge-nowrap px-2.5 py-1 bg-slate-800/90 hover:bg-slate-700 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer">⛶ 全屏</button>
       </div>
     </div>
-    <div class="text-xs md:text-sm tracking-[0.35em] text-amber-400/90 font-bold mb-2">SHANHAI DEVOURER · MYTHICAL EVOLUTION</div>
-    <h1 class="text-4xl md:text-6xl font-calligraphy title-gold mb-3">
+    <div class="text-xs md:text-sm tracking-[0.35em] text-amber-400/90 font-bold mb-1.5">SHANHAI DEVOURER · MYTHICAL EVOLUTION</div>
+    <h1 class="text-3xl md:text-5xl font-calligraphy title-gold mb-2">
       山海吞噬录：万兽基因谱
     </h1>
-    <p class="text-xs md:text-sm text-amber-100/80 max-w-2xl leading-relaxed mb-5">
+    <p class="text-xs md:text-sm text-amber-100/80 max-w-2xl leading-relaxed mb-4">
       化身洪荒初始【混沌幼崽】，吞噬万兽精血，融合 <span class="text-amber-300 font-bold">24种太古器官与突变基因</span>，解锁 <span class="text-rose-400 font-bold">12种毁天灭地的双器官超武共鸣</span>。每一次阶级跃迁，系统将根据你体内的<span class="text-emerald-300 font-bold">九大基因亲和度权重</span>，从当前阶级的 <span class="text-amber-300 font-bold">9种山海神话真身（共5阶37种形态）</span> 中感应匹配最契合的 3 种供你蜕变！
     </p>
 
     <!-- 封面动态异兽预览画布 -->
-    <div class="relative w-full max-w-2xl h-44 md:h-52 rounded-none bg-slate-950/90 border border-amber-500/30 mb-6 flex items-center justify-center overflow-hidden shadow-inner">
+    <div class="relative w-full max-w-2xl h-36 md:h-44 rounded-none bg-slate-950/90 border border-amber-500/30 mb-4 flex items-center justify-center overflow-hidden shadow-inner">
       <canvas id="heroPreviewCanvas" width="680" height="210" class="w-full h-full"></canvas>
       <div class="absolute bottom-2 right-3 text-[11px] text-amber-300/70">实时骨骼渲染：混沌幼崽 ➔ 疾风魔狼 ➔ 九天雷鹏 ➔ 太古应龙 ➔ 烛龙创世</div>
     </div>
 
-    <div class="flex flex-wrap items-center justify-center gap-4">
-      <button id="btnStartGame" class="px-10 py-3.5 rounded-none btn-gold text-slate-950 font-black text-lg tracking-wider shadow-lg transition transform hover:scale-105 cursor-pointer">
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <button id="btnStartGame" class="px-9 py-3 rounded-none btn-gold text-slate-950 font-black text-lg tracking-wider shadow-lg transition transform hover:scale-105 cursor-pointer">
         🔥 破壳降世 · 开始吞噬
       </button>
-      <button id="btnOpenCodexStart" class="px-6 py-3.5 rounded-none bg-slate-800/90 hover:bg-slate-700 border border-amber-400/50 text-amber-200 font-bold text-base transition cursor-pointer">
+      <button id="btnOpenCodexStart" class="px-5 py-3 rounded-none bg-slate-800/90 hover:bg-slate-700 border border-amber-400/50 text-amber-200 font-bold text-base transition cursor-pointer">
         📜 万兽进化图鉴 & 联动配方
       </button>
-      <button id="btnOpenMeta" class="px-6 py-3.5 rounded-none bg-purple-900/60 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold text-base transition cursor-pointer">
+      <button id="btnOpenMeta" class="px-5 py-3 rounded-none bg-purple-900/60 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold text-base transition cursor-pointer">
         🕯 吞噬祭坛 · 局外成长
       </button>
+    </div>
+    <div class="mt-3.5 text-[11px] text-slate-400 tracking-wide">
+      操作：WASD / 方向键 / 拖拽移动 · 自动攻击释放器官神通 · ESC 暂停
     </div>
   </div>
 </div>
@@ -186,11 +193,11 @@
         <h2 class="text-2xl md:text-3xl font-calligraphy text-amber-300">📜 山海万兽图鉴 & 器官超武共鸣录</h2>
         <p class="text-xs text-slate-400 mt-0.5">本局构筑 · 5大进化阶级（37种真身）· 12组基因联动超武配方</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <button id="tabBtnBuild" class="badge-nowrap px-4 py-1.5 rounded-none bg-slate-800 text-amber-200 border border-amber-500/40 font-bold text-xs md:text-sm cursor-pointer">🧬 本局基因器官</button>
         <button id="tabBtnForms" class="badge-nowrap px-4 py-1.5 rounded-none bg-amber-500 text-slate-950 font-bold text-xs md:text-sm cursor-pointer">🐉 37种山海真身</button>
         <button id="tabBtnSynergies" class="badge-nowrap px-4 py-1.5 rounded-none bg-slate-800 text-amber-200 border border-amber-500/40 font-bold text-xs md:text-sm cursor-pointer">🔥 12组联动超武配方</button>
-        <button id="btnCloseCodex" class="badge-nowrap ml-2 px-3 py-1.5 rounded-none bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-500/40 text-xs md:text-sm font-bold cursor-pointer">✕ 关闭</button>
+        <button id="btnCloseCodex" class="badge-nowrap ml-auto md:ml-2 px-3 py-1.5 rounded-none bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-500/40 text-xs md:text-sm font-bold cursor-pointer">✕ 关闭</button>
       </div>
     </div>
 
@@ -236,24 +243,26 @@
 
 <!-- 结算弹窗 -->
 <div id="gameOverModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-none p-4 hidden">
-  <div class="myth-panel max-w-lg w-full max-h-[92vh] overflow-y-auto rounded-none p-8 border-2 border-amber-500/50 flex flex-col items-center text-center">
-    <h2 id="endTitle" class="text-4xl font-calligraphy text-amber-300 mb-2">洪荒陨落 · 身死道消</h2>
-    <p id="endSubtitle" class="text-sm text-slate-300 mb-5">你的血肉重归山海大地，等待下一次轮回破壳</p>
-    <canvas id="endFormPreview" class="w-[160px] h-[160px] mb-4 rounded-none bg-slate-950/90 border border-amber-500/40"></canvas>
-    <div id="endStats" class="w-full bg-slate-900/80 rounded-none p-4 border border-amber-500/20 text-sm space-y-2 mb-3"></div>
-    <div id="endEssence" class="w-full bg-purple-950/60 rounded-none p-3 border border-purple-400/40 text-sm space-y-1.5 mb-5"></div>
-    <div class="w-full flex flex-col gap-2.5">
-      <button id="btnEndless" class="hidden w-full py-2.5 rounded-none bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-400/50 text-emerald-100 font-bold text-sm transition cursor-pointer">
-        ⚔️ 繼續征程 · 无尽模式（敌人持续增强，不再结算）
+  <div class="myth-panel max-w-xl w-full max-h-[92vh] overflow-y-auto rounded-none p-5 md:p-6 border-2 border-amber-500/50 flex flex-col items-center text-center">
+    <h2 id="endTitle" class="text-3xl md:text-4xl font-calligraphy text-amber-300 mb-1">洪荒陨落 · 身死道消</h2>
+    <p id="endSubtitle" class="text-xs md:text-sm text-slate-300 mb-3.5">你的血肉重归山海大地，等待下一次轮回破壳</p>
+    <div class="w-full flex flex-col sm:flex-row items-center sm:items-stretch gap-3 mb-3">
+      <canvas id="endFormPreview" class="w-[120px] h-[120px] shrink-0 rounded-none bg-slate-950/90 border border-amber-500/40"></canvas>
+      <div id="endStats" class="flex-1 w-full bg-slate-900/80 rounded-none p-3 border border-amber-500/20 text-xs md:text-sm space-y-1.5 flex flex-col justify-center"></div>
+    </div>
+    <div id="endEssence" class="w-full bg-purple-950/60 rounded-none p-2.5 border border-purple-400/40 text-xs md:text-sm space-y-1 mb-3.5"></div>
+    <div class="w-full flex flex-col gap-2">
+      <button id="btnEndless" class="hidden w-full py-2 rounded-none bg-emerald-900/60 hover:bg-emerald-800 border border-emerald-400/50 text-emerald-100 font-bold text-sm transition cursor-pointer">
+        ⚔️ 继续征程 · 无尽模式（敌人持续增强，不再结算）
       </button>
-      <button id="btnRestart" class="w-full py-3 rounded-none btn-gold text-slate-950 font-black text-base tracking-wider shadow-lg hover:scale-[1.02] transition cursor-pointer">
+      <button id="btnRestart" class="w-full py-2.5 rounded-none btn-gold text-slate-950 font-black text-base tracking-wider shadow-lg hover:scale-[1.02] transition cursor-pointer">
         🔄 重入轮回 · 再次吞噬
       </button>
-      <div class="flex gap-2.5">
-        <button id="btnSettleMeta" class="flex-1 py-2.5 rounded-none bg-purple-900/60 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold text-sm transition cursor-pointer">
+      <div class="flex gap-2">
+        <button id="btnSettleMeta" class="flex-1 py-2 rounded-none bg-purple-900/60 hover:bg-purple-800 border border-purple-400/50 text-purple-100 font-bold text-sm transition cursor-pointer">
           🕯 吞噬祭坛
         </button>
-        <button id="btnSettleTitle" class="flex-1 py-2.5 rounded-none bg-slate-800/90 hover:bg-slate-700 border border-amber-400/40 text-amber-200 font-bold text-sm transition cursor-pointer">
+        <button id="btnSettleTitle" class="flex-1 py-2 rounded-none bg-slate-800/90 hover:bg-slate-700 border border-amber-400/40 text-amber-200 font-bold text-sm transition cursor-pointer">
           🏠 返回封面
         </button>
       </div>
@@ -266,11 +275,11 @@
   <div class="myth-panel max-w-3xl w-full max-h-[92vh] overflow-y-auto rounded-none p-6 md:p-8 border-2 border-amber-500/50 flex flex-col items-center">
     <div class="text-xs tracking-[0.3em] text-amber-400 font-bold mb-1">BIRTH PREPARATION · 降世准备</div>
     <h2 class="text-3xl md:text-4xl font-calligraphy text-amber-200 mb-4">择器降世 · 血脉祝福</h2>
-    <div id="prepSummary" class="text-xs text-slate-300 mb-5 text-center"></div>
+    <div id="prepSummary" class="w-full text-xs text-slate-300 mb-5 text-center"></div>
     <div class="w-full">
-      <div class="text-xs font-bold text-amber-300 mb-2">⚔️ 起始器官（开局即拥有的主动器官）</div>
+      <div class="text-xs font-bold text-amber-300 mb-2">⚔️ 起始器官（开局即拥有的主动器官）<span id="prepOrgansHint" class="text-[11px] font-normal text-slate-400 ml-1"></span></div>
       <div id="prepOrgans" class="grid grid-cols-2 md:grid-cols-3 gap-2.5 mb-5"></div>
-      <div class="text-xs font-bold text-cyan-300 mb-2">🩸 血脉祝福（可选：对应基因亲和 +6，引导进化方向）</div>
+      <div class="text-xs font-bold text-cyan-300 mb-2">🩸 血脉祝福（可选：对应基因亲和 +6，引导进化方向）<span id="prepBloodlinesHint" class="text-[11px] font-normal text-slate-400 ml-1"></span></div>
       <div id="prepBloodlines" class="flex flex-wrap gap-2 mb-6"></div>
     </div>
     <div class="flex gap-3 w-full">
@@ -297,6 +306,6 @@
         <button id="btnCloseMeta" class="badge-nowrap px-3 py-1.5 rounded-none bg-rose-900/60 hover:bg-rose-700 text-rose-200 border border-rose-500/40 text-xs md:text-sm font-bold cursor-pointer">✕ 关闭</button>
       </div>
     </div>
-    <div id="metaContent" class="flex-1 overflow-y-auto pr-2 space-y-5"></div>
+    <div id="metaContent" class="flex-1 overflow-y-auto pr-2 space-y-4"></div>
   </div>
 </div>

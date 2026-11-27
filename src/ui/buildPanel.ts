@@ -107,7 +107,7 @@ function organCard(entry: BuildOrganEntry): HTMLElement {
     h(
       'div',
       `mt-2 pt-1.5 border-t border-amber-500/15 text-[10px] ${passiveOwned ? 'text-emerald-300' : 'text-slate-500'}`,
-      `配对被动机因：${passiveDef ? passiveDef.name : '—'} ${passiveOwned ? `✓ Lv.${passiveLevel}` : '✗ 未获得'}`,
+      `配对被动基因：${passiveDef ? passiveDef.name : '—'} ${passiveOwned ? `✓ Lv.${passiveLevel}` : '✗ 未获得'}`,
     ),
   );
 }

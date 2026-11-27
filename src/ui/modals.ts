@@ -510,6 +510,13 @@ function renderCodex(game: Game): void {
 // ---------------------------------------------------------------- 试炼台
 
 export function wireSandbox(game: Game): void {
+  if (!import.meta.env.DEV) {
+    document.getElementById('btnSandboxToggle')?.remove();
+    document.getElementById('sandboxPanel')?.remove();
+    return;
+  }
+  byIdOpt('btnSandboxToggle')?.classList.remove('hidden');
+
   on('btnSandboxToggle', () => {
     const p = byIdOpt('sandboxPanel');
     if (!p) return;

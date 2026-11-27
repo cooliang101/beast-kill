@@ -284,6 +284,8 @@ export class Game {
       // 封面进入 → 默认看 37 种真身图鉴；局内进入 → 默认看本局构筑
       ['btnOpenCodexStart', () => openCodex(this, 'forms')],
       ['btnOpenCodexHud', () => openCodex(this, 'build')],
+      ['activeOrgansHud', () => { if (this.state === 'PLAYING') openCodex(this, 'build'); }],
+      ['passiveGenesHud', () => { if (this.state === 'PLAYING') openCodex(this, 'build'); }],
       ['btnCloseCodex', () => closeCodex(this)],
       ['tabBtnBuild', () => switchCodexTab('build')],
       ['tabBtnForms', () => switchCodexTab('forms')],

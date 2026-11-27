@@ -10,6 +10,7 @@ import {
   enemyCapAt,
   generateRunPlan,
   spawnElites,
+  spawnEnemies,
   triggerEvent,
   updateDirector,
 } from '../src/game/spawn';
@@ -189,9 +190,10 @@ describe('敌人行为', () => {
     expect(seen.has(3)).toBe(true); // 硬直
   });
 
-  it('分裂怪死亡后生成子体（行为转为追击，不再分裂）', () => {
+  it('分裂怪死亡后生成子体（血量正数按母体缩放，行为转为追击，不再分裂）', () => {
     const world = quietWorld();
-    const e = addEnemy(world, 60, 0, 40, 'splitter');
+    world.time = 120;
+    const e = addEnemy(world, 60, 0, 120, 'splitter');
     dealDamage(world, e, 99999, '#fff', 0);
     updateWorld(world, STEP, STILL);
     // 原体死亡 + 分裂子体
@@ -199,6 +201,8 @@ describe('敌人行为', () => {
     for (const child of world.enemies) {
       expect(child.behavior).toBe('chaser');
       expect(child.radius).toBeLessThan(e.radius);
+      expect(child.maxHp).toBe(Math.max(8, Math.round(120 * BALANCE.splitterChildHpMult)));
+      expect(child.hp).toBe(child.maxHp);
     }
   });
 
@@ -370,5 +374,19 @@ describe('难度与胜利条件', () => {
     dealDamage(world, boss, 99999, '#fff', 0);
     updateWorld(world, STEP, STILL);
     expect(world.bossesKilled).toBe(before + 1);
+  });
+
+  it('场上 Boss 达上限时延后新 Boss 刷新', () => {
+    const world = quietWorld();
+    for (let i = 0; i < BALANCE.bossMaxAlive; i++) {
+      const b = addEnemy(world, 200 + i * 50, 0, 10000, 'chaser', 44);
+      b.isBoss = true;
+    }
+    world.time = BALANCE.bossFirstTime;
+    world.nextBossTime = BALANCE.bossFirstTime;
+    spawnEnemies(world, STEP);
+    const activeBosses = world.enemies.filter((e) => e.isBoss).length;
+    expect(activeBosses).toBe(BALANCE.bossMaxAlive);
+    expect(world.nextBossTime).toBeGreaterThan(BALANCE.bossFirstTime);
   });
 });

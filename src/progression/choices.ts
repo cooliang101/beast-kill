@@ -30,22 +30,55 @@ export type UpgradeChoice =
   | { type: 'passive'; def: PassiveDef; nextLv: number }
   | { type: 'heal'; def: HealDef };
 
+function choiceWeight(item: UpgradeChoice, player: World['player'], pairPassives: Set<string>): number {
+  if (item.type === 'active') {
+    if (item.nextLv >= 4) return 3.2;
+    if (item.nextLv > 1) return 2.4;
+    return 1.0;
+  }
+  if (item.type === 'passive') {
+    if (pairPassives.has(item.def.id)) return item.nextLv === 1 ? 2.8 : 2.0;
+    if (item.nextLv > 1) return 1.8;
+    return 1.0;
+  }
+  return 1.0;
+}
+
+function drawWeightedChoice(pool: UpgradeChoice[], weights: number[]): UpgradeChoice | null {
+  if (pool.length === 0) return null;
+  let total = 0;
+  for (let i = 0; i < weights.length; i++) total += weights[i];
+  let r = Math.random() * total;
+  let pickIdx = weights.length - 1;
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r <= 0) {
+      pickIdx = i;
+      break;
+    }
+  }
+  const [picked] = pool.splice(pickIdx, 1);
+  weights.splice(pickIdx, 1);
+  return picked;
+}
+
 /**
  * 生成升级三选一：
- * 1) 已有器官满级（Lv.5）且配对被动机因已拥有 → 优先提供超武共鸣；
- * 2) 否则从器官/被动池（各上限 6 种、等级上限 5）随机补足 3 项；
+ * 1) 已有器官满级（Lv.5）且配对被动基因已拥有 → 优先提供超武共鸣；
+ * 2) 否则按构筑亲和权重（已拥有器官、配对被动加权）从器官/被动池无放回抽取补足 3 项；
  * 3) 不足 3 项时用太古祖血（回血+成长）兜底。
  */
 export function generateUpgradeChoices(world: World): UpgradeChoice[] {
   const player = world.player;
   const choices: UpgradeChoice[] = [];
+  const pairPassives = new Set<string>();
 
   player.organs.forEach((org) => {
-    if (org.level >= BALANCE.maxCardLevel && !org.evolved) {
-      const def = ACTIVE_ORGANS.find((a) => a.id === org.id);
-      if (def && getPassiveLevel(player, def.pairPassive) >= 1) {
-        choices.push({ type: 'synergy', organId: org.id, def });
-      }
+    const def = ACTIVE_ORGANS.find((a) => a.id === org.id);
+    if (!def) return;
+    if (!org.evolved) pairPassives.add(def.pairPassive);
+    if (org.level >= BALANCE.maxCardLevel && !org.evolved && getPassiveLevel(player, def.pairPassive) >= 1) {
+      choices.push({ type: 'synergy', organId: org.id, def });
     }
   });
 
@@ -68,10 +101,10 @@ export function generateUpgradeChoices(world: World): UpgradeChoice[] {
     }
   });
 
-  normalPool.sort(() => Math.random() - 0.5);
-  for (const item of normalPool) {
-    if (choices.length >= 3) break;
-    choices.push(item);
+  const weights = normalPool.map((item) => choiceWeight(item, player, pairPassives));
+  while (choices.length < 3 && normalPool.length > 0) {
+    const picked = drawWeightedChoice(normalPool, weights);
+    if (picked) choices.push(picked);
   }
 
   while (choices.length < 3) {

@@ -16,26 +16,28 @@ export const BALANCE = {
   spawnRatePerMinute: 0.55, // 每分钟递增
   spawnRateMax: 9, // 后期上限（每秒）
   spawnBurstCount: 1, // 普通段每次刷 1 只；兽潮段由 hordeCountMult 放大
-  scaleTimeFactor: 0.025,
-  scaleLevelFactor: 0.11,
+  scaleTimeFactor: 0.011,
+  scaleLevelFactor: 0.035,
   spawnRingMargin: 70,
   separation: true, // 轻量群体分离，避免大量单位重叠成一坨
   /** 开局宽限：此时间内不刷精英、不出随机事件、剧本不排兽潮/精英段 */
   earlyGraceTime: 90,
 
   // ---- Boss ----
-  bossFirstTime: 45,
-  bossInterval: 55,
-  bossHpBase: 1400,
-  bossHpTimeFactor: 0.04,
+  bossFirstTime: 120,
+  bossInterval: 135,
+  bossMaxAlive: 2,
+  bossHpBase: 950,
+  bossHpTimeFactor: 0.01,
   bossSpeed: 2.15,
   bossRadius: 44,
   bossContactDmg: 26,
+  bossGemCount: 5,
 
   // ---- 经验与升级 ----
   expNextBase: 18,
-  expNextMult: 1.25,
-  expNextAdd: 12,
+  expNextMult: 1.13,
+  expNextAdd: 14,
   gemCap: 300, // 原 180
   gemMergeValue: 5,
   stageLevels: { 5: 2, 10: 3, 15: 4, 20: 5 } as Record<number, number>,
@@ -81,7 +83,7 @@ export const BALANCE = {
   eliteChancePerMinute: 0.01,
   eliteHpMult: 2.6,
   eliteRadiusMult: 1.4,
-  eliteExpMult: 2.2,
+  eliteExpMult: 2.5,
   eliteContactMult: 1.25,
   explodeRadius: 110,
   explodeDmg: 24,
@@ -103,7 +105,7 @@ export const BALANCE = {
   bloodMoonSpawnMult: 1.25,
   bloodMoonExpMult: 1.25,
   treasureGemCount: 6,
-  treasureHpMult: 6,
+  treasureHpMult: 3.2,
 
   // ---- 胜利条件（P1） ----
   victoryBosses: 4,

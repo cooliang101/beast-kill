@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
+import { BALANCE } from '../src/config/balance';
 import { createWorld } from '../src/game/world';
 import { gainExp } from '../src/progression/leveling';
 
 describe('经验与升级流程', () => {
-  it('经验曲线：升级后 expNext = round(prev * 1.25 + 12)', () => {
+  it('经验曲线：升级后 expNext 按配置公式平滑递增', () => {
     const world = createWorld();
     world.player.expNext = 18;
     expect(gainExp(world, 18)).toBe(true);
     expect(world.player.level).toBe(2);
-    expect(world.player.expNext).toBe(Math.round(18 * 1.25 + 12));
+    expect(world.player.expNext).toBe(Math.round(18 * BALANCE.expNextMult + BALANCE.expNextAdd));
   });
 
   it('经验不足不升级', () => {

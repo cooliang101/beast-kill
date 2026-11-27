@@ -138,16 +138,18 @@ export function enemyCapAt(world: World): number {
 
 /** 分裂：生成若干缩小的子体（子体不再分裂，行为转为追击） */
 export function spawnSplitChildren(world: World, parent: Enemy, count: number): void {
+  const childHp = Math.max(8, Math.round(parent.maxHp * BALANCE.splitterChildHpMult));
   for (let i = 0; i < count; i++) {
     if (world.enemies.length >= enemyCapAt(world) + 80) break; // 允许分裂短时超上限
     const a = (i / count) * Math.PI * 2 + Math.random();
     const e = world.pools.enemy.acquire();
     initEnemy(world, e, parent.typeIndex, parent.x + Math.cos(a) * parent.radius, parent.y + Math.sin(a) * parent.radius, 1, {
-      hpMult: parent.hp / Math.max(1, parent.maxHp) * BALANCE.splitterChildHpMult,
       radiusMult: BALANCE.splitterChildScale,
       behavior: 'chaser',
       speedMult: 1.15,
     });
+    e.maxHp = childHp;
+    e.hp = childHp;
   }
 }
 
@@ -172,9 +174,17 @@ function difficultyHpMult(world: World): number {
   return BALANCE.difficultyEnemyHpMult[Math.min(world.difficulty, BALANCE.maxDifficulty) - 1] ?? 1;
 }
 
+/** 常规敌人随波次/玩家等级/难度的血量缩放倍率 */
+export function enemyScaleMult(world: World): number {
+  return (
+    (1 + world.time * BALANCE.scaleTimeFactor + Math.pow(world.player.level, 1.15) * BALANCE.scaleLevelFactor) *
+    difficultyHpMult(world)
+  );
+}
+
 /** 精英增援（导演/事件/试炼台共用） */
 export function spawnElites(world: World, count: number, distance = 470): void {
-  const scaleMult = (1 + world.time * BALANCE.scaleTimeFactor + Math.pow(world.player.level, 1.22) * BALANCE.scaleLevelFactor) * difficultyHpMult(world);
+  const scaleMult = enemyScaleMult(world);
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
     const e = world.pools.enemy.acquire();
@@ -213,7 +223,7 @@ export function spawnBoss(world: World): void {
 export function spawnTreasureMonster(world: World): void {
   const ang = Math.random() * Math.PI * 2;
   const e = world.pools.enemy.acquire();
-  initEnemy(world, e, 0, world.player.x + Math.cos(ang) * 420, world.player.y + Math.sin(ang) * 420, 1, {
+  initEnemy(world, e, 0, world.player.x + Math.cos(ang) * 420, world.player.y + Math.sin(ang) * 420, enemyScaleMult(world), {
     hpMult: BALANCE.treasureHpMult,
     speedMult: BALANCE.fleeSpeedMult,
     behavior: 'flee',
@@ -304,21 +314,23 @@ export function triggerEvent(world: World, kind: EventKind): void {
     case 'horde': {
       const dir = Math.random() * Math.PI * 2;
       const dist = Math.max(world.view.w, world.view.h) * 0.6;
+      const scaleMult = enemyScaleMult(world);
       for (let i = 0; i < BALANCE.eventHordeCount; i++) {
         const spread = (Math.random() - 0.5) * 1.1;
         const a = dir + spread;
         const e = world.pools.enemy.acquire();
         initEnemy(world, e, Math.floor(Math.random() * WILD_TYPES.length),
           world.player.x + Math.cos(a) * dist, world.player.y + Math.sin(a) * dist,
-          1 + world.time * BALANCE.scaleTimeFactor, {});
+          scaleMult, {});
       }
       break;
     }
     case 'meteor': {
+      const dmg = Math.round(BALANCE.eventMeteorDmg * (1 + world.time * BALANCE.scaleTimeFactor * 0.9));
       for (let i = 0; i < BALANCE.eventMeteorCount; i++) {
         const a = Math.random() * Math.PI * 2;
         const d = Math.random() * 340;
-        spawnMeteorStrike(world, world.player.x + Math.cos(a) * d, world.player.y + Math.sin(a) * d, 72, '#fb923c', BALANCE.eventMeteorDmg, false);
+        spawnMeteorStrike(world, world.player.x + Math.cos(a) * d, world.player.y + Math.sin(a) * d, 72, '#fb923c', dmg, false);
       }
       break;
     }
@@ -402,7 +414,7 @@ export function spawnEnemies(world: World, dt: number): void {
       Math.min(BALANCE.spawnRateMax, BALANCE.spawnRateBase + (world.time / 60) * BALANCE.spawnRatePerMinute) * spawnMult;
     world.spawnTimer = 1 / rate;
     const count = Math.max(1, Math.round(BALANCE.spawnBurstCount * countMult));
-    const scaleMult = (1 + world.time * BALANCE.scaleTimeFactor + Math.pow(world.player.level, 1.22) * BALANCE.scaleLevelFactor) * difficultyHpMult(world);
+    const scaleMult = enemyScaleMult(world);
     // 开局宽限期内不刷精英
     const eliteChance =
       world.time < BALANCE.earlyGraceTime
@@ -421,14 +433,22 @@ export function spawnEnemies(world: World, dt: number): void {
   }
 
   if (world.time >= world.nextBossTime) {
-    world.nextBossTime += BALANCE.bossInterval;
-    spawnBoss(world);
+    let activeBosses = 0;
+    for (const enemy of world.enemies) {
+      if (enemy.isBoss) activeBosses++;
+    }
+    if (activeBosses < BALANCE.bossMaxAlive) {
+      world.nextBossTime += BALANCE.bossInterval;
+      spawnBoss(world);
+    } else {
+      world.nextBossTime = world.time + 15;
+    }
   }
 }
 
 /** 试炼台压测：一次性投放大量怪物，验证"超多单位同屏"性能 */
 export function spawnStressEnemies(world: World, count: number): void {
-  const scaleMult = (1 + world.time * BALANCE.scaleTimeFactor + Math.pow(world.player.level, 1.22) * BALANCE.scaleLevelFactor) * difficultyHpMult(world);
+  const scaleMult = enemyScaleMult(world);
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
     const dist = 150 + Math.random() * 1250;

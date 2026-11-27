@@ -386,30 +386,59 @@ function handleEnemyDeath(world: World, e: Enemy): boolean {
   // 掉落
   const expMult = world.enemyExpMult * (e.elite ? BALANCE.eliteExpMult : 1);
   if (e.behavior === 'flee') {
-    // 宝物妖：宝石簇
+    // 宝物妖：宝石簇（随波次时间放大）
     for (let i = 0; i < BALANCE.treasureGemCount; i++) {
       if (world.gems.length >= BALANCE.gemCap + 60) break;
       const a = (i / BALANCE.treasureGemCount) * Math.PI * 2;
       const g = world.pools.gem.acquire();
       g.x = e.x + Math.cos(a) * 34;
       g.y = e.y + Math.sin(a) * 34;
-      g.val = Math.round(26 * expMult);
+      g.val = Math.round((16 + Math.floor(world.time / 20)) * expMult);
       g.color = '#fde047';
       g.r = 9;
       g.beingPulled = false;
       world.gems.push(g);
     }
-  } else if (world.gems.length < BALANCE.gemCap) {
-    const g = world.pools.gem.acquire();
-    g.x = e.x;
-    g.y = e.y;
-    g.val = Math.round((e.isBoss ? 55 : 4 + Math.floor(world.time / 40)) * expMult);
-    g.color = e.isBoss ? '#fde047' : e.accent;
-    g.r = e.isBoss ? 11 : e.elite ? 8 : 5.5;
-    g.beingPulled = false;
-    world.gems.push(g);
-  } else if (world.gems.length > 0) {
-    world.gems[0].val += BALANCE.gemMergeValue; // 合并防止掉落物无限增长
+  } else if (e.isBoss) {
+    // Boss 死亡：爆落金魂宝石簇，形成明显跃迁奖励感
+    for (let i = 0; i < BALANCE.bossGemCount; i++) {
+      if (world.gems.length >= BALANCE.gemCap + 60) break;
+      const a = (i / BALANCE.bossGemCount) * Math.PI * 2;
+      const g = world.pools.gem.acquire();
+      g.x = e.x + Math.cos(a) * 42;
+      g.y = e.y + Math.sin(a) * 42;
+      g.val = Math.round((28 + world.time * 0.14) * expMult);
+      g.color = '#fde047';
+      g.r = 10;
+      g.beingPulled = false;
+      world.gems.push(g);
+    }
+  } else {
+    const val = Math.round((5 + Math.floor(world.time / 28)) * expMult);
+    if (world.gems.length < BALANCE.gemCap) {
+      const g = world.pools.gem.acquire();
+      g.x = e.x;
+      g.y = e.y;
+      g.val = val;
+      g.color = e.accent;
+      g.r = e.elite ? 8 : 5.5;
+      g.beingPulled = false;
+      world.gems.push(g);
+    } else if (world.gems.length > 0) {
+      // 超出上限时合并到最近的一颗活跃经验球，避免经验在远处角落白白流失
+      const start = Math.max(0, world.gems.length - 24);
+      let target = world.gems[start];
+      let bestDistSq = (target.x - player.x) ** 2 + (target.y - player.y) ** 2;
+      for (let i = start + 1; i < world.gems.length; i++) {
+        const cand = world.gems[i];
+        const dSq = (cand.x - player.x) ** 2 + (cand.y - player.y) ** 2;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          target = cand;
+        }
+      }
+      target.val += val;
+    }
   }
 
   // Boss 计数与胜利判定
